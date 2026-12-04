@@ -1,0 +1,2201 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- GitHub Pages não deixa mandar cabeçalhos, então a política de segurança
+     vem aqui. connect-src 'self' impede a página de mandar dado para fora. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:; worker-src 'self' blob:; child-src 'self' blob:; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrator de exames</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f5c8c'/%3E%3Cpath d='M10 9h12M10 15h12M10 21h7' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --texto:#1b1f24; --suave:#68707a;
+    --linha:#e0e4e9; --acento:#0f5c8c; --acento2:#0b4569;
+    --okbg:#e7f6ec; --oktx:#14653b; --avbg:#fff6e0; --avtx:#7a5300;
+    --erbg:#fdecec; --ertx:#8f1d1d;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#181a1e; --card:#22262b; --texto:#e7eaee; --suave:#9aa2ab;
+      --linha:#343a41; --acento:#4ea3dd; --acento2:#3d8cc2;
+      --okbg:#12331f; --oktx:#8fe3ac; --avbg:#3a2f10; --avtx:#f2d08a;
+      --erbg:#3a1a1a; --ertx:#f4a7a7;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 20px 60px; background:var(--bg); color:var(--texto);
+    font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  .wrap{max-width:880px; margin:0 auto}
+
+  /* Só aparece quando a página está hospedada: numa pasta copiada solta,
+     não existe index.html acima, e o link levaria a lugar nenhum. */
+  .voltar{
+    display:inline-block; margin-bottom:14px; font-size:12.5px;
+    color:var(--suave); text-decoration:none;
+  }
+  .voltar:hover,.voltar:focus-visible{color:var(--acento)}
+
+  header{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px}
+  h1{font-size:20px; margin:0; font-weight:650}
+  header .tag{
+    font-size:11px; color:var(--suave); border:1px solid var(--linha);
+    padding:2px 7px; border-radius:99px;
+  }
+  .lede{color:var(--suave); font-size:13.5px; margin:0 0 20px}
+
+  #zona{
+    border:2px dashed var(--linha); border-radius:14px; background:var(--card);
+    padding:38px 20px; text-align:center; cursor:pointer; transition:.12s;
+  }
+  #zona:hover,#zona:focus-visible{border-color:var(--acento); outline:none}
+  #zona.sobre{border-color:var(--acento); background:var(--okbg)}
+  #colarBox{margin-top:14px; font-size:13px; color:var(--suave)}
+  #colarBox summary{cursor:pointer; color:var(--acento); font-weight:600}
+  #colarBox .colar-aviso{margin:8px 0}
+  #colarTexto{min-height:90px}
+  #zona .grande{font-size:16px; font-weight:600; display:block; margin-bottom:5px}
+  #zona .peq{font-size:12.5px; color:var(--suave)}
+
+  .opcoes{
+    display:flex; gap:20px; flex-wrap:wrap; align-items:center;
+    margin-top:16px; padding:12px 14px; background:var(--card);
+    border:1px solid var(--linha); border-radius:10px; font-size:13px;
+  }
+  .opcoes label{display:flex; gap:7px; align-items:center; cursor:pointer}
+  .opcoes .obs{color:var(--suave); font-size:11.5px; margin-left:auto}
+
+  .msg{margin-top:16px; padding:11px 13px; border-radius:9px; font-size:13.5px}
+  .msg.ok{background:var(--okbg); color:var(--oktx)}
+  .msg.av{background:var(--avbg); color:var(--avtx)}
+  .msg.er{background:var(--erbg); color:var(--ertx)}
+  .msg ul{margin:6px 0 0; padding-left:18px}
+
+  .ficha{
+    margin-top:16px; background:var(--card); border:1px solid var(--linha);
+    border-radius:12px; padding:14px 16px;
+  }
+  .ficha.copiada{border-color:var(--oktx)}
+  .ficha .topo{display:flex; align-items:baseline; gap:9px; flex-wrap:wrap; margin-bottom:9px}
+  .ficha .nome{font-weight:650; font-size:15px}
+  .ficha .meta{font-size:12px; color:var(--suave)}
+  .ficha .arq{font-size:11px; color:var(--suave); margin-left:auto}
+  textarea{
+    width:100%; min-height:110px; resize:vertical; padding:10px;
+    font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    border:1px solid var(--linha); border-radius:8px;
+    background:var(--bg); color:var(--texto);
+  }
+  .acoes{display:flex; gap:9px; align-items:center; margin-top:9px}
+  button{font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--linha)}
+  button:focus-visible{outline:2px solid var(--acento); outline-offset:2px}
+  .btn{padding:8px 16px; background:var(--acento); color:#fff; border-color:transparent; font-weight:600; font-size:13.5px}
+  .btn:hover{background:var(--acento2)}
+  .btn.feito{background:var(--oktx)}
+  .btn2{padding:8px 13px; background:transparent; color:var(--suave); font-size:13px}
+  .btn2:hover{color:var(--acento); border-color:var(--acento)}
+
+  .calc{margin-top:10px; border-top:1px solid var(--linha); padding-top:9px}
+  .calc>summary{cursor:pointer; color:var(--acento); font-weight:600; font-size:13px}
+  .calc .grade{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr));
+    gap:9px; margin-top:11px;
+  }
+  .calc .campo{display:flex; flex-direction:column; gap:3px}
+  .calc .campo label{font-size:11px; color:var(--suave)}
+  .calc .campo input,.calc .campo select{
+    padding:6px 7px; font:inherit; font-size:13px; border-radius:6px;
+    border:1px solid var(--linha); background:var(--bg); color:var(--texto);
+  }
+  .calc .campo.dopdf input{border-color:var(--oktx)}
+  .calc .campo .fonte{font-size:10px; color:var(--oktx)}
+  .calc .marcas{display:flex; gap:14px; flex-wrap:wrap; margin-top:11px; font-size:12.5px}
+  .calc .marcas label{display:flex; gap:6px; align-items:center; cursor:pointer}
+  .calc .saida{margin-top:12px; padding:10px 12px; border-radius:8px; background:var(--bg); font-size:13.5px}
+  .calc .saida .tfg{font-size:17px; font-weight:650}
+  .calc .saida .det{color:var(--suave); font-size:11.5px; margin-top:3px}
+  .calc .saida .risco{margin-top:9px; padding-top:9px; border-top:1px solid var(--linha)}
+  .calc .acoes2{display:flex; gap:8px; margin-top:10px; flex-wrap:wrap}
+  details{margin-top:26px; font-size:13px; color:var(--suave)}
+  details summary{cursor:pointer; color:var(--acento); font-weight:600}
+  details h3{font-size:13.5px; color:var(--texto); margin:16px 0 5px}
+  details p,details li{margin:5px 0}
+  details code{background:var(--card); padding:1px 5px; border-radius:4px; font-size:12px}
+  details ol{padding-left:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  
+
+  <header>
+    <h1>🧪 Extrator de exames</h1>
+    <span class="tag" id="modo">carregando…</span>
+  </header>
+  <p class="lede">
+    Arraste os PDFs do laboratório e receba os valores prontos para colar no
+    prontuário. <b>Os arquivos são lidos aqui mesmo, no seu navegador</b> —
+    nenhum dado de paciente é enviado para lugar nenhum.
+  </p>
+
+  <div id="zona" tabindex="0" role="button">
+    <span class="grande">Arraste os PDFs aqui</span>
+    <span class="peq">ou clique para escolher · pode soltar vários de uma vez</span>
+    <input type="file" id="arquivos" accept="application/pdf,.pdf" multiple hidden>
+  </div>
+
+  <details id="colarBox">
+    <summary>Não consigo baixar o PDF — quero colar o texto</summary>
+    <p class="colar-aviso">
+      No PDF aberto: <b>Ctrl+A</b>, <b>Ctrl+C</b>, e cole aqui. Funciona sem
+      baixar nada, mas <b>não lê o hemograma</b> e pode deixar exames de fora —
+      o texto copiado perde a posição das colunas. Prefira arrastar o PDF.
+    </p>
+    <textarea id="colarTexto" placeholder="Cole aqui o conteúdo do laudo…"></textarea>
+    <button class="btn" id="colarBtn" style="margin-top:8px">Extrair do texto colado</button>
+  </details>
+
+  <div class="opcoes">
+    <label><input type="checkbox" id="optAbrev" checked> Abreviar nomes</label>
+    <label><input type="checkbox" id="optData" checked> Incluir a data da coleta</label>
+    <label><input type="checkbox" id="optMarcar"> Marcar alterados com *</label>
+    <label><input type="checkbox" id="optUnid"> Mostrar unidades</label>
+    <label title="CT: 168 | HDL: 56, em vez de [CT: 168] [HDL: 56]"><input type="checkbox" id="optBarra"> Separar exames com |</label>
+    <span class="obs">a marcação é aproximada — veja as observações no fim</span>
+  </div>
+
+  <div id="avisoGeral"></div>
+  <div id="resultados"></div>
+
+  <details>
+    <summary>Como usar, e o que conferir</summary>
+
+    <h3>Uso</h3>
+    <ol>
+      <li>Baixe os PDFs do laboratório</li>
+      <li>Arraste todos de uma vez para a caixa acima</li>
+      <li>Clique em <b>Copiar</b> na ficha do paciente e cole no SIGSS/MV</li>
+    </ol>
+    <p>A ficha fica com a borda verde depois de copiada, para você não se
+    perder no meio de uma pilha.</p>
+
+    <h3>Confira antes de salvar</h3>
+    <p>O nome do paciente aparece em cada ficha justamente para você conferir
+    que é o prontuário certo. <b>O nome e o CPF nunca entram no texto
+    copiado.</b></p>
+    <p>Compare os valores com o PDF. Se o laboratório mudar o layout, a
+    extração pode falhar em silêncio.</p>
+
+    <h3>O que não é extraído</h3>
+    <ul>
+      <li>Eletroforese de proteínas, FAN e urocultura — a página avisa quando
+      encontra um deles; digite à mão</li>
+      <li>PDF digitalizado (imagem, sem texto)</li>
+    </ul>
+
+    <h3>Sobre a marcação de alterados</h3>
+    <p>As faixas de referência mudam com sexo e idade, e o PDF nem sempre diz
+    qual delas vale. Quando fica ambíguo, a página prefere <b>não marcar</b> a
+    marcar errado — por isso a opção vem desligada. Nunca use o asterisco como
+    critério clínico.</p>
+
+    <h3>Hemograma</h3>
+    <p>Saem Hb, Ht, VCM, leucócitos e plaquetas. Se algum valor estiver fora da
+    faixa, o hemograma inteiro aparece.</p>
+
+    <h3>Privacidade</h3>
+    <p>Todo o processamento é feito pelo próprio navegador. Nenhum PDF é
+    enviado a servidor algum, nem quando esta página está hospedada na
+    internet. Se preferir, use o arquivo salvo no computador e desconecte a
+    rede: continua funcionando.</p>
+
+    <h3>Ajustar</h3>
+    <p>Abreviações, agrupamentos e quais valores do hemograma entram sempre
+    ficam no começo do <code>parser.js</code>, comentados em português.</p>
+  </details>
+
+</div>
+
+<!-- ===== parser.js ===== -->
+<script>
+/* =====================================================================
+   parser.js  —  Lógica pura do Extrator Calil.
+   Não toca no DOM. Recebe "spans" já normalizados (coordenadas de 0 a 1
+   relativas à página, mais o número da página) e devolve o texto final.
+
+   >>> As listas abaixo foram feitas para você editar. <<<
+   ===================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ---------- 1. Como a página é lida ---------- */
+  const CFG = {
+    headerFrac: 0.220,    // ignora acima disto (cabeçalho do paciente)
+    footerFrac: 0.865,    // ignora abaixo disto (rodapé)
+    leftColMax: 0.520,    // à direita ficam os valores de referência
+    // Medido nos PDFs reais do Calil (fração da altura da página):
+    //   0,0096 = notas, "Material/Método", valores de referência
+    //   0,0132 = unidades (g/dL, /mm³)
+    //   0,0144 = valores e nomes dos exames
+    //   0,0168 = títulos dos exames
+    minFont: 0.0126,      // fica com unidades, valores e títulos
+    minFontLoose: 0.0112, // 2ª tentativa, se a 1ª achar quase nada
+    lineTol: 0.0060       // tolerância para juntar spans na mesma linha
+  };
+
+  /* ---------- 2. Hemograma ---------- */
+  // Sempre incluídos:
+  const HEMOGRAMA_PRINCIPAIS = [
+    'hemoglobina', 'hematócrito', 'v.c.m.', 'leucócitos', 'plaquetas'
+  ];
+  // Tudo que é hemograma (usado p/ agrupar e p/ expandir quando há alteração):
+  const HEMOGRAMA_TODOS = [
+    'eritrócitos', 'hemoglobina', 'hematócrito', 'r.d.w.', 'm.p.v', 'v.c.m.',
+    'h.c.m.', 'c.h.c.m.', 'leucócitos', 'blastos', 'promielócitos',
+    'mielócitos', 'metamielócitos', 'bastonetes', 'segmentados',
+    'eosinófilos', 'basófilos', 'linfócitos', 'monócitos', 'plaquetas'
+  ];
+  // Linhas que quase sempre vêm zeradas com faixa nominal: não servem
+  // para decidir "hemograma alterado" (senão todo hemograma viraria completo).
+  const HEMOGRAMA_NAO_EXPANDE = [
+    'blastos', 'promielócitos', 'mielócitos', 'metamielócitos',
+    'bastonetes', 'basófilos', 'monócitos', 'eosinófilos', 'm.p.v'
+  ];
+
+  /* ---------- 2b. Linhas que NÃO viram exame ---------- */
+  // Sub-resultados que só fazem sentido junto do exame principal, ou que
+  // você pediu para não sair.
+  // Omitidos de propósito: além de não virar exame, o título também não pode
+  // disparar o aviso "achei o título mas não li" (a rede de segurança abaixo).
+  const OMITIDOS = [
+    'glicemia média estimada',      // derivada da HbA1c — pedido para omitir
+    'glicemia média estimada (gme)', 'glicose média estimada',
+    'glicose média estimada (gme)'  // a mesma coisa, como o Calil escreve
+  ];
+  const IGNORAR = OMITIDOS.concat([
+    'normal do dia',                // controle do laboratório, não do paciente
+    'tempo',                        // do TAP: interessa o RNI
+    'relação paciente/normal',
+    'valor de ref. antigo', 'valor antigo', 'valor ref. antigo',
+    'resultado', 'conclusão', 'índice', 'cut-off', 'observações',
+    'material', 'método', 'interpretação',
+    'tempo atividade protrombina (r.n.i.)',
+    'tempo de tromboplastina parcial ativado (kptt)'
+  ]);
+
+  // Alguns exames têm vários sub-valores; aqui dizemos qual interessa.
+  const SUBVALOR = {};   // (mantido por compatibilidade)
+
+  /* ---------- 3. Abreviações ---------- */
+  const ABREV = {
+    'hemoglobina': 'Hb', 'hematócrito': 'Ht', 'eritrócitos': 'Hem',
+    'leucócitos': 'Leuco', 'plaquetas': 'Plaq', 'segmentados': 'Seg',
+    'linfócitos': 'Linf', 'monócitos': 'Mono', 'eosinófilos': 'Eos',
+    'basófilos': 'Baso', 'bastonetes': 'Bast', 'v.c.m.': 'VCM',
+    'h.c.m.': 'HCM', 'c.h.c.m.': 'CHCM', 'r.d.w.': 'RDW', 'm.p.v': 'MPV',
+    'colesterol total': 'CT', 'colesterol hdl': 'HDL', 'colesterol ldl': 'LDL',
+    'colesterol vldl': 'VLDL', 'triglicerídeos': 'TG',
+    'ácido úrico': 'Ác. úrico', 'creatinina': 'Creat',
+    'hemoglobina glicada (a1c)': 'HbA1c', 'hemoglobina glicada (hba1c)': 'HbA1c',
+    'hemoglobina glicada': 'HbA1c', 'glicemia média estimada': 'Glicemia média',
+    'tsh ultra sensível': 'TSH', 'tsh ultrassensível': 'TSH', 'tsh': 'TSH',
+    't4 livre': 'T4L', 't3 total': 'T3', 'sódio': 'Na', 'potássio': 'K',
+    'microalbuminúria': 'Microalb', 'pesquisa de sangue oculto': 'Sangue oculto',
+    'hiv 1 e 2 pesquisa de antígeno e anticorpos': 'HIV',
+    'hepatite c - anti - hcv': 'Anti-HCV', 'hepatite c': 'Anti-HCV',
+    'psa ultra sensível': 'PSA', 'psa': 'PSA',
+    'fator reumatóide - determinação quantitativa': 'FR',
+    'fator reumatoide - determinação quantitativa': 'FR',
+    'fan - pesquisa de anticorpos anticélula': 'FAN',
+    'relação alb/creat.': 'RAC', 'relação albuminúria/creatininúria': 'RAC',
+    'albuminúria..': 'Albuminúria', 'células epiteliais': 'Cél. epiteliais',
+    'urobilinogênio': 'Urobilinog.',
+    'rni': 'RNI', 'r.n.i.': 'RNI',
+    'velocidade de hemossedimentação': 'VHS',
+    'proteína c reativa': 'PCR', 'proteina c reativa': 'PCR',
+    'fator anti-nuclear (fan)': 'FAN', 'fator antinuclear (fan)': 'FAN',
+    'anticorpo anti-ssa': 'Anti-SSA', 'anticorpo anti-ssb': 'Anti-SSB',
+    'anticorpo anti-sm': 'Anti-SM', 'anticorpo anti-rnp': 'Anti-RNP',
+    'complemento sérico c3': 'C3', 'complemento sérico c4': 'C4',
+    '25-oh-vitamina d': 'Vit. D', 'vitamina d': 'Vit. D',
+    'vitamina b12': 'Vit. B12',
+    'creatinofosfoquinase': 'CPK', 'creatinofosfoquinase (cpk)': 'CPK',
+    'creatinoquinase': 'CPK', 'creatina quinase': 'CPK',
+    'grupo sanguíneo': 'ABO', 'fator rh': 'RH',
+    'tempo de tromboplastina': 'KPTT', 'tempo de tromboplastina parcial': 'KPTT'
+  };
+
+  /* ---------- 4. Categorias (ordem do texto final) ---------- */
+  const CAT_BIOQUIMICA = [
+    'glicose', 'glicemia', 'colesterol', 'triglic', 'hemoglobina glicada',
+    'hba1c', 'a1c', 'tsh', 't4', 't3', 'ácido úrico', 'acido urico',
+    'creatinina', 'ureia', 'uréia', 'sódio', 'potássio', 'cálcio', 'magnésio',
+    'fósforo', 'ferro', 'ferritina', 'transferrina', 'vitamina', 'tgo', 'tgp',
+    'ast', 'alt', 'ggt', 'gama', 'fosfatase', 'bilirrubina', 'albumina',
+    'proteínas totais', 'amilase', 'lipase', 'pcr', 'proteína c reativa',
+    'vhs', 'ldh', 'cpk', 'psa', 'fator reumat', 'tap', 'rni', 'kptt',
+    'protrombina', 'tromboplastina', 'fan', 'anticorpos anticélula'
+  ];
+  const CAT_SOROLOGIAS = [
+    'vdrl', 'rpr', 'sífilis', 'treponê', 'fta', 'hbsag', 'anti-hbs',
+    'anti-hbc', 'hepatite', 'hcv', 'hbv', 'hiv', 'toxoplasm', 'rubéola',
+    'citomegalo', 'chagas', 'dengue', 'covid'
+  ];
+  const CAT_URINA = [
+    'urina', 'urin', 'eas', 'equ', 'urocultura', 'microalbumin',
+    'sangue oculto', 'parasitológico', 'epf', 'fezes',
+    'albuminúria', 'creatininúria', 'relação alb'
+  ];
+
+  /* ---------- 5. Exames que sabemos não ler bem ---------- */
+  const COMPLEXOS = [
+    { chave: 'eletroforese', nome: 'Eletroforese de proteínas' },
+    { chave: 'antinuclear', nome: 'Fator antinuclear (FAN)' },
+    { chave: 'urocultura', nome: 'Urocultura' },
+    { chave: 'antibiograma', nome: 'Antibiograma' },
+    { chave: 'cariótipo', nome: 'Cariótipo' }
+  ];
+
+  /* ---------- 6. Linhas que nunca são exame ---------- */
+  const LIXO = new RegExp('^(' + [
+    'eritrograma', 'leucograma', 'hemograma', 'nota', 'obs',
+    'material', 'm[ée]todo', 'valor(es)? de refer[êe]ncia',
+    'valor(es)? referenciais', 'resultados? anteriores', 'exame realizado',
+    'p[áa]gina', 'codigo de seguran[çc]a', 'cnes', 'av\\.', 'aten[çc][ãa]o',
+    'valor ref', 'considera[çc][ãa]o', 'fonte', 'diagn[óo]stico',
+    'diabetes mellitus', 'bom controle', 'crian[çc]as', 'adultos', 'gestantes',
+    'pedi[áa]tricos', 'homens', 'mulheres', 'tecnologia', 'este laboratorio',
+    'conv[êe]nio', 'paciente', 'm[ée]dico', 'cpf', 'rg', 'idade', 'data req',
+    'data emiss[ãa]o', 'procedência', 'resp\\. t[ée]cnico', 'crf', 'telefone'
+  ].join('|') + ')\\b[\\s:.]*$', 'i');
+
+  const SUB_ROTULO = /^(resultado|índice|indice|cut-?off|t[íi]tulo)$/i;
+  const SO_DESCARTA = /^(índice|indice|cut-?off)$/i;
+  const PALAVRA_RESULTADO =
+    /^(n[ãa]o\s+reagente|reagente|negativo|positivo|ausente|presente|normal|amostra\s|indetermin|raras|moderadas|abundantes|vest[íi]gios|tra[çc]os?)/i;
+
+  /* ---------- 6c. Nome de exame que COMEÇA com número ----------
+     "25-OH-Vitamina D", "17-OH-Progesterona", "1,25-Di-hidroxivitamina D".
+     Sem isto o parser tratava a linha como valor solto e o exame SUMIA
+     sem aviso nenhum. Um valor nunca tem letra logo depois do hífen
+     ("0 - 15 mm" tem dígito), então o padrão é seguro.                */
+  const NOME_COM_NUMERO = /^\d[\d.,]*\s*[-–]\s*[A-Za-zÀ-ÿ]/;
+
+  /* ---------- 6d. Valor comparativo sem rótulo ----------
+     BIOLAB imprime só "Inferior a 0,4 Elia U/mL" embaixo do título.
+     Antes virava o exame "[Inferior a: 0,4]" e o nome real se perdia.  */
+  const VALOR_COMPARATIVO = /^(?:inferior|superior|maior|menor|igual)\s+(?:a|que|ou)\b/i;
+
+  /* ---------- 6e. Resultados nominais esperados por seção ----------
+     O grupo sanguíneo sai como uma letra sozinha ("O"), que não bate com
+     nenhum padrão de valor. Antes era engolido como se fosse um título.  */
+  const RESULTADO_NOMINAL = [
+    { secao: /grupo\s+sangu[íi]neo|tipagem\s+sangu[íi]nea|sistema\s+abo/i,
+      valor: /^(AB|A|B|O)$/ }
+  ];
+  function valorNominalDaSecao(nomeSecao, txt) {
+    const v = normaliza(txt);
+    return RESULTADO_NOMINAL.some(r => r.secao.test(nomeSecao) && r.valor.test(v));
+  }
+
+  /* ---------- 6f. Reumatológicos (saem juntos, em linha própria) ---------- */
+  const RE_REUMATO = new RegExp([
+    'f\\.?a\\.?n\\.?\\b', 'fator\\s+anti-?nuclear', 'antic[ée]lula',
+    'fator\\s+reumat', 'anti-?ss[ab]\\b', 'anti-?sm\\b', 'anti-?rnp',
+    'anti-?dna', 'anti-?ccp', 'anti-?scl', 'anti-?jo', 'anti-?centr[óo]mero',
+    'complemento\\s+s[ée]rico', 'complemento\\s+c[34]\\b', 'anca\\b',
+    'hla-?b\\s?27', 'crioglobulina', 'c[ée]lulas?\\s+le\\b',
+    'anti-?mitoc[ôo]ndria', 'anti-?m[úu]sculo\\s+liso'
+  ].join('|'), 'i');
+
+  /* ---------- 6g. Coagulograma (TP e TTPA, cada um em sua linha) ---------- */
+  const RE_TAP  = /\btap\b|atividade\s+de\s+protrombina|tempo\s+de\s+protrombina|\bt\.?p\.?\b/i;
+  const RE_TTPA = /tromboplastina|\bkptt\b|\bttpa\b|\baptt\b/i;
+  const RE_INR  = /\binr\b|\br\.?n\.?i\.?\b|normat/i;
+
+  /* ---------- 6h. Tipagem sanguínea ---------- */
+  const RE_GRUPO_ABO = /grupo\s+sangu[íi]neo|sistema\s+abo|tipagem\s+sangu[íi]nea/i;
+  const RE_FATOR_RH  = /^fator\s+r\.?h\.?$|^r\.?h\.?$|fator\s+rhesus/i;
+
+  /* ---------- 6b. Urinálise (EQU/EAS) ---------- */
+  // Só sai o que está alterado. Se estiver tudo normal: "sem particularidades".
+  const URINALISE_TITULO = /urin[áa]lise|^e\.?q\.?u\.?$|^e\.?a\.?s\.?$|exame\s+(?:qualitativo|comum)\s+de\s+urina/i;
+
+  // Palavras que significam "normal" na urinálise.
+  const URINA_NORMAL = /^(ausente|negativo|normal|raras?|algumas?|discreta|limpid[oa]|l[íi]mpid[oa]|amarel[oa](\s+cl?ar[oa])?|claro|incolor)$/i;
+
+  // >>> Limiares da sedimentoscopia (o laboratório NÃO imprime referência).
+  //     Ajuste se o seu serviço usa outro corte.
+  const URINA_LIMITE = { 'leucócitos': 5, 'hemácias': 3, 'células epiteliais': 999 };
+
+  // Faixas impressas no PDF; usadas se não conseguirmos ler a coluna direita.
+  const URINA_FAIXA = { 'densidade': { min: 1002, max: 1030 }, 'ph': { min: 5.0, max: 6.0 } };
+
+  // Cor e aspecto quase nunca mudam conduta: só saem se claramente atípicos.
+  const URINA_DESCRITIVO = ['cor', 'aspecto'];
+  const URINA_ASPECTO_OK = /^(l[íi]mpid[oa]|pouco\s+turv[oa]|claro)$/i;
+
+  const URINA_ANALITOS = [
+    'cor', 'aspecto', 'densidade', 'ph', 'proteínas', 'proteinas', 'glicose',
+    'cetona', 'corpos cetônicos', 'bilirrubina', 'hemoglobina', 'nitrito',
+    'urobilinogênio', 'leucócitos', 'hemácias', 'células epiteliais',
+    'bacteriuria', 'bacteriúria', 'bactérias', 'cilindros', 'cristais', 'muco',
+    'leveduras', 'flora', 'piócitos'
+  ];
+
+  // "Células Epiteliais Algumas": cortar na primeira palavra dava "Células",
+  // que não é analito, e a linha sumia. Procura o analito mais longo que
+  // começa a linha.
+  const ANALITOS_LONGOS = URINA_ANALITOS.slice().sort((a, b) => b.length - a.length);
+  function separarAnalito(txt) {
+    const t = normaliza(txt), k = t.toLowerCase();
+    for (const a of ANALITOS_LONGOS) {
+      if (k.indexOf(a) !== 0) continue;
+      const resto = t.slice(a.length).match(/^\s*:?\s+(.+)$/);
+      if (resto) return { nome: t.slice(0, a.length), valor: resto[1] };
+    }
+    return null;
+  }
+
+  function urinaAlterado(nome, valor) {
+    const k = chave(nome);
+    const v = normaliza(valor);
+
+    if (estaEm(URINA_DESCRITIVO, nome)) {
+      return !(URINA_NORMAL.test(v) || URINA_ASPECTO_OK.test(v));
+    }
+    // Bacteriúria: só ausente/raras é normal; "discreta" já sai no texto.
+    if (/^bact/.test(k)) return !/^(ausentes?|negativ[oa]|raras?)$/i.test(v);
+    if (URINA_NORMAL.test(v)) return false;
+
+    if (k in URINA_LIMITE) {              // "2 a 4 p/c" -> usa o teto
+      const nums = todosNumeros(v);
+      if (!nums.length) return true;
+      return Math.max.apply(null, nums) > URINA_LIMITE[k];
+    }
+    if (k in URINA_FAIXA) {
+      return foraDaFaixa(v, URINA_FAIXA[k]);
+    }
+    return true;                           // desconhecido -> mostra, por segurança
+  }
+
+  /* ===================== utilidades ===================== */
+
+  function normaliza(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function chave(n) { return normaliza(n).toLowerCase().replace(/\s*:\s*$/, ''); }
+
+  // Alguns PDFs perdem os espaços ("NORMALDODIA"). Para comparar nomes,
+  // ignoramos espaços, pontos e hífens.
+  function compacta(n) { return chave(n).replace(/[\s.\-]/g, ''); }
+
+  function achaEm(mapa, nome) {
+    const k = chave(nome);
+    if (Object.prototype.hasOwnProperty.call(mapa, k)) return mapa[k];
+    const c = compacta(nome);
+    for (const chv in mapa) if (compacta(chv) === c) return mapa[chv];
+    return null;
+  }
+
+  function estaEm(lista, nome) {
+    const c = compacta(nome);
+    return lista.some(x => compacta(x) === c);
+  }
+
+  // "5.600" -> 5600 ; "4,72" -> 4.72
+  function paraNumero(txt) {
+    if (txt == null) return null;
+    const m = String(txt).match(/-?\d[\d.]*(?:,\d+)?/);
+    if (!m) return null;
+    const n = parseFloat(m[0].replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function todosNumeros(txt) {
+    const out = [];
+    const re = /-?\d[\d.]*(?:,\d+)?/g;
+    let m;
+    while ((m = re.exec(String(txt || ''))) !== null) {
+      const n = parseFloat(m[0].replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
+      if (Number.isFinite(n)) out.push(n);
+    }
+    return out;
+  }
+
+  // Agrupa spans em linhas — SEMPRE dentro da mesma página.
+  function agruparLinhas(spans, tol) {
+    const ord = spans.slice().sort((a, b) =>
+      ((a.page || 0) - (b.page || 0)) || (a.y - b.y) || (a.x - b.x));
+    const linhas = [];
+    for (const s of ord) {
+      const u = linhas[linhas.length - 1];
+      if (u && (u.page === (s.page || 0)) && Math.abs(s.y - u.y) <= tol) {
+        u.spans.push(s);
+        u.y = (u.y * (u.spans.length - 1) + s.y) / u.spans.length;
+        u.h = Math.max(u.h, s.h);
+      } else {
+        linhas.push({ page: s.page || 0, y: s.y, h: s.h, spans: [s] });
+      }
+    }
+    return linhas.map(l => ({
+      page: l.page, y: l.y, h: l.h, x: Math.min.apply(null, l.spans.map(s => s.x)),
+      texto: normaliza(l.spans.sort((a, b) => a.x - b.x).map(x => x.text).join(' '))
+    })).filter(l => l.texto);
+  }
+
+  // Unidades vêm num corpo menor que o número. Resgatamos só estas,
+  // e só quando estão na mesma linha, logo à direita de um valor.
+  const UNIDADE = /^(%|µ³|µm³\/dL|fL|pg|mm³|\/mm³|mil\/mm³|milhões\/mm³|g\/dL|mg\/dL|mg\/L|mEq\/L|ng\/dL|mcg\/mg|microUI\/mL|U\/L|UI\/mL|creatinina)$/i;
+
+  // Alguns rótulos são impressos num corpo menor que o valor
+  // ("RNI:", "NORMAL DO DIA:"). Sem eles, o valor seria atribuído ao título
+  // do exame — e o TAP sairia com o tempo em vez do RNI.
+  // Na curva glicêmica do Calil o rótulo da amostra ("Glicose após 60 min.")
+  // também vem menor, mas SEM dois-pontos, e tem número. Resgatamos só rótulos
+  // de amostra, à esquerda do valor, e pomos os dois-pontos: sem eles, o "60"
+  // do rótulo seria lido como o resultado.
+  const ROTULO_AMOSTRA = /^[A-Za-zÀ-ÿ].*\b(?:jejum|basal|\d+\s*min|\d+\s*h(?:oras?)?)\b/i;
+
+  function resgatarRotulos(linhas, pequenos, tol) {
+    for (const linha of linhas) {
+      if (!/^[<>]?\s*\d/.test(linha.texto)) continue;   // só linhas de valor
+      const rot = pequenos
+        .filter(s => s.page === linha.page &&
+                     Math.abs(s.y - linha.y) <= tol * 1.4 &&
+                     (/[A-Za-zÀ-ÿ].*:\s*$/.test(s.text) ||
+                      (ROTULO_AMOSTRA.test(s.text) && s.x < linha.x)))
+        .sort((a, b) => a.x - b.x)[0];
+      if (rot) {
+        const r = normaliza(rot.text);
+        linha.texto = r + (/:$/.test(r) ? ' ' : ': ') + linha.texto;
+      }
+    }
+    return linhas;
+  }
+
+  function resgatarUnidades(linhas, pequenos, tol) {
+    for (const linha of linhas) {
+      const extras = pequenos.filter(s =>
+        s.page === linha.page && Math.abs(s.y - linha.y) <= tol && UNIDADE.test(s.text));
+      if (extras.length) {
+        linha.texto = normaliza(linha.texto + ' ' +
+          extras.sort((a, b) => a.x - b.x).map(s => s.text).join(' '));
+      }
+    }
+    return linhas;
+  }
+
+  /* ===================== faixas de referência =====================
+     Regra: 1 faixa -> usa. 2 faixas (homens/mulheres) -> união, para só
+     marcar o que é alterado em qualquer sexo. 3+ ou limites conflitantes
+     (faixas por idade) -> devolve null e não marca nada. Preferimos não
+     marcar a marcar errado.                                              */
+  function lerFaixa(texto) {
+    if (!texto) return null;
+    let t = String(texto).toLowerCase()
+      .replace(/\d+\s*(?:a|-|até|à)\s*\d+\s*(?:anos|meses|dias)/g, ' ')
+      .replace(/(?:acima|abaixo|maiores?|menores?|superior|inferior)\s+de\s+\d+\s*(?:anos|meses)/g, ' ')
+      .replace(/\d+\s*(?:anos|meses)/g, ' ')
+      .replace(/\d+[ºo]\s*trimestre/g, ' ');
+
+    const pares = [];
+    const re = /(\d[\d.]*(?:,\d+)?)\s*(?:a|-|até|à)\s*(\d[\d.]*(?:,\d+)?)/g;
+    let m;
+    while ((m = re.exec(t)) !== null) {
+      const lo = paraNumero(m[1]), hi = paraNumero(m[2]);
+      if (lo != null && hi != null && hi >= lo) pares.push([lo, hi]);
+    }
+    const unicos = [...new Set(pares.map(p => p.join('|')))].map(k => k.split('|').map(Number));
+
+    if (unicos.length === 1) return { min: unicos[0][0], max: unicos[0][1] };
+    if (unicos.length === 2) {
+      return {
+        min: Math.min(unicos[0][0], unicos[1][0]),
+        max: Math.max(unicos[0][1], unicos[1][1])
+      };
+    }
+    if (unicos.length > 2) return null;   // ambíguo demais
+
+    const menores = [...new Set(
+      [...t.matchAll(/(?:menor que|inferior a|abaixo de|<)\s*(\d[\d.,]*)/g)]
+        .map(x => paraNumero(x[1])))];
+    if (menores.length === 1) return { min: null, max: menores[0] };
+    if (menores.length > 1) return null;
+
+    const maiores = [...new Set(
+      [...t.matchAll(/(?:maior que|superior a|acima de|>)\s*(\d[\d.,]*)/g)]
+        .map(x => paraNumero(x[1])))];
+    if (maiores.length === 1) return { min: maiores[0], max: null };
+    return null;
+  }
+
+  // Um valor pode trazer dois números (ex.: "72,0 % 4.032 /mm³"); se
+  // QUALQUER um cair na faixa, consideramos normal.
+  function foraDaFaixa(valorTxt, faixa) {
+    if (!faixa) return false;
+    const nums = todosNumeros(valorTxt);
+    if (!nums.length) return false;
+    return !nums.some(n =>
+      (faixa.min == null || n >= faixa.min) && (faixa.max == null || n <= faixa.max));
+  }
+
+  /* ===================== parser ===================== */
+  function extrairExames(spans, minFont) {
+    const corpo = spans.filter(s =>
+      s.y > CFG.headerFrac && s.y < CFG.footerFrac && normaliza(s.text));
+    const esquerda = corpo.filter(s => s.x < CFG.leftColMax && s.h >= minFont);
+    const direita = corpo.filter(s => s.x >= CFG.leftColMax);
+
+    const pequenos = corpo.filter(s => s.x < CFG.leftColMax && s.h < minFont);
+    const linhas = resgatarRotulos(
+      resgatarUnidades(agruparLinhas(esquerda, CFG.lineTol), pequenos, CFG.lineTol),
+      pequenos, CFG.lineTol);
+    const refs = agruparLinhas(direita, CFG.lineTol);
+
+    const exames = [];
+    let pendente = null, secao = null;
+
+    const guardar = (nome, valor, linha) => {
+      nome = normaliza(nome).replace(/\s*:\s*$/, '');
+      valor = normaliza(valor);
+      if (estaEm(IGNORAR, nome)) return;
+      if (/n[ãa]o\s+reagente/i.test(valor)) valor = 'Não reagente';
+      else if (/^amostra\s+reagente|(?:^|\s)reagente\s*$/i.test(valor)) valor = 'Reagente';
+      if (!nome || !valor) return;
+      exames.push({ nome, valor, secao, page: linha.page, y: linha.y });
+    };
+
+    let emUrina = false, pagUrina = -1;
+
+    for (const linha of linhas) {
+      const txt = linha.texto;
+
+      // ---- controle do bloco de urinálise ----
+      if (linha.page !== pagUrina) { emUrina = false; pagUrina = linha.page; }
+      if (URINALISE_TITULO.test(txt)) { emUrina = true; pendente = null; continue; }
+      if (/^(urocultura|antibiograma|teste de sensibilidade)/i.test(txt)) {
+        emUrina = false;
+      }
+
+      if (emUrina) {
+        const m = separarAnalito(txt);
+        if (m) {
+          // tira a coluna de referência que às vezes gruda ("Ausente Ausente")
+          let v = normaliza(m.valor).replace(/\s*p\/c\b/i, '');
+          const metade = v.match(/^(.+?)\s+\1$/i);
+          if (metade) v = metade[1];
+          const nome = normaliza(m.nome);
+          if (v) {
+            exames.push({
+              nome, valor: v, secao: 'urinálise', urina: true,
+              alterado: urinaAlterado(nome, v),
+              page: linha.page, y: linha.y
+            });
+          }
+        }
+        continue;
+      }
+
+      if (LIXO.test(txt)) continue;
+
+      // "Inferior a 0,4 Elia U/mL" -> o nome é o título da seção.
+      if (VALOR_COMPARATIVO.test(txt)) {
+        const dono = pendente || (secao ? { nome: secao, linha } : null);
+        if (dono) { guardar(dono.nome, txt, dono.linha); pendente = null; }
+        continue;
+      }
+
+      // Resultado nominal esperado ("O" no grupo sanguíneo).
+      const donoNominal = pendente ? pendente.nome : secao;
+      if (donoNominal && valorNominalDaSecao(donoNominal, txt)) {
+        guardar(donoNominal, txt, pendente ? pendente.linha : linha);
+        pendente = null;
+        continue;
+      }
+
+      const comDoisPontos = txt.match(/^(.{2,}?)\s*:\s*(.*)$/);
+      if (comDoisPontos) {
+        const nome = normaliza(comDoisPontos[1]);
+        const valor = normaliza(comDoisPontos[2]);
+        const temValor = /\d/.test(valor) || PALAVRA_RESULTADO.test(valor);
+        if (valor && temValor) {
+          if (SUB_ROTULO.test(nome)) {
+            if (SO_DESCARTA.test(nome)) continue;
+            if (pendente) { guardar(pendente.nome, valor, pendente.linha); pendente = null; }
+            continue;
+          }
+          guardar(nome, valor, linha);
+          pendente = null;
+          continue;
+        }
+        if (!valor) {                       // "Microalbuminúria:" sozinho
+          pendente = { nome, linha };
+          secao = secao && chave(secao) === chave(nome) ? secao : (secao || nome);
+          continue;
+        }
+      }
+
+      const nomeEValor = txt.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.\s()\-\/]{1,60}?)\s*:?\s+([<>]?\s*\d.*)$/);
+      const pareceFrase = nomeEValor &&
+        (nomeEValor[2].match(/[A-Za-zÀ-ÿ]{4,}/g) || []).length > 1;
+      if (nomeEValor && !pareceFrase && !/^\d/.test(txt)) {
+        guardar(nomeEValor[1], nomeEValor[2], linha);
+        pendente = null;
+        continue;
+      }
+
+      const pareceNome = NOME_COM_NUMERO.test(txt);
+      if (!pareceNome && (/^[<>]?\s*\d/.test(txt) || PALAVRA_RESULTADO.test(txt))) {
+        if (pendente) { guardar(pendente.nome, txt, pendente.linha); pendente = null; }
+        continue;
+      }
+
+      if ((/^[A-Za-zÀ-ÿ]/.test(txt) || pareceNome) && txt.length <= 60) {
+        pendente = { nome: txt.replace(/\s*:\s*$/, ''), linha };
+        secao = pendente.nome;
+      }
+    }
+
+    // ---- associa faixa de referência ----
+    // 1) mesma linha (tabela do hemograma)
+    // 2) senão, tudo que estiver na coluna direita entre este exame e o próximo
+    for (let i = 0; i < exames.length; i++) {
+      const e = exames[i];
+      const prox = exames.find((o, j) => j > i && o.page === e.page);
+      const naLinha = refs.find(r => r.page === e.page && Math.abs(r.y - e.y) <= CFG.lineTol * 1.6);
+      let texto = naLinha ? naLinha.texto : null;
+      if (!texto) {
+        const limite = prox ? prox.y : 1;
+        texto = refs
+          .filter(r => r.page === e.page && r.y > e.y - 0.075 && r.y < limite)
+          .map(r => r.texto).join(' ');
+      }
+      e.faixa = lerFaixa(texto);
+    }
+
+    const vistos = new Set();
+    return exames.filter(e => {
+      const k = chave(e.nome) + '|' + (e.secao ? chave(e.secao) : '');
+      if (vistos.has(k)) return false;
+      vistos.add(k);
+      return true;
+    });
+  }
+
+  /* ===================== montagem ===================== */
+
+  // Como os exames ficam separados no texto. Padrão: colchetes,
+  // "[CT: 168] [HDL: 56]". Opção "barra", pedida pelos beta testers:
+  // "CT: 168 | HDL: 56". Os itens chegam aqui como "Rótulo: valor".
+  // O copiloto do SIGSS lê os dois formatos (CLAUDE.md, "Contratos").
+  function formatarItens(itens, separador) {
+    return separador === 'barra'
+      ? itens.join(' | ')
+      : itens.map(x => '[' + x + ']').join(' ');
+  }
+
+  // EQU como se escreve na evolução: "Leucócitos 4-6 p/c, bacteriúria discreta".
+  const URINA_NOME = { 'bacteriuria': 'bacteriúria', 'ph': 'pH' };
+  const URINA_POR_CAMPO = ['leucócitos', 'hemácias', 'piócitos'];
+  function descreverEqu(itens) {
+    const t = itens.map(e => {
+      const k = chave(e.nome);
+      let v = normaliza(e.valor);
+      if (/\d/.test(v)) {
+        v = v.replace(/\s+a\s+/g, '-');                 // "4 a 6" -> "4-6"
+        if (URINA_POR_CAMPO.indexOf(k) !== -1) v += ' p/c';
+      } else v = v.toLowerCase();
+      return (URINA_NOME[k] || k) + ' ' + v;
+    }).join(', ');
+    return /^pH\b/.test(t) ? t : t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // Unidades que saem do texto final (você pediu para omitir).
+  const UNIDADES = new RegExp('\\s*(?:' + [
+    // ATENÇÃO: as unidades compostas vêm ANTES das simples. Se 'pg' vier
+    // antes de 'pg/mL', "591 pg/mL" vira "591 /mL".
+    'pg\\/mL', 'pg\\/dL', 'µg\\/dL', 'mcg\\/dL', 'mcg\\/L',
+    'mg\\/dL', 'mg\\/L', 'g\\/dL', 'mEq\\/L', 'ng\\/dL', 'ng\\/mL',
+    'mcg\\/mg(?:\\s+creatinina)?', 'mg\\/g(?:\\s+de)?(?:\\s+creatinina)?',
+    'microUI\\/mL', 'U\\/L', 'UI\\/mL', 'mm\\/h', 'fL', 'pg',
+    'milh[õo]es\\/mm³', 'mil\\/mm³', '\\/mm³', 'mm³', 'µm³\\/dL', 'µ³', 'μ³',
+    'SEGUNDOS', 'segundos', 'seg\\b', 'p\\/c', '%'
+  ].join('|') + ')\\.?\\s*', 'g');
+
+  function tirarUnidade(valor, manter) {
+    if (manter) return valor;
+    if (!/\d/.test(valor)) return valor;          // "Não reagente", "Ausente"
+    const limpo = normaliza(String(valor).replace(UNIDADES, ' '));
+    return limpo || valor;
+  }
+
+  // Diferencial do hemograma vem como "59,0 % 2.773 /mm³": fica o absoluto.
+  function soAbsoluto(valor) {
+    const n = todosNumeros(valor);
+    if (n.length < 2) return valor;
+    const m = String(valor).match(/[\d.]+(?:,\d+)?/g);
+    return m ? m[m.length - 1] : valor;
+  }
+  function bate(k, lista) { return lista.some(c => k.includes(c)); }
+
+  function categoriaDe(exame) {
+    const k = chave(exame.nome);
+    const sec = exame.secao ? chave(exame.secao) : '';
+    // seção manda quando é claramente urina/fezes ou sorologia
+    if (sec) {
+      if (bate(sec, CAT_URINA)) return 'urina';
+      if (bate(sec, CAT_SOROLOGIAS)) return 'sorologias';
+    }
+    if (estaEm(HEMOGRAMA_TODOS, exame.nome)) return 'hemograma';
+    if (bate(k, CAT_URINA)) return 'urina';
+    if (bate(k, CAT_SOROLOGIAS)) return 'sorologias';
+    if (RE_REUMATO.test(k) || (sec && RE_REUMATO.test(sec))) return 'reumato';
+    if (bate(k, CAT_BIOQUIMICA)) return 'bioquimica';
+    return 'outros';
+  }
+
+  // Analitos que existem no soro E na urina: na urina levam "U-" na frente,
+  // para nunca serem confundidos com o valor sérico.
+  const AMBIGUOS = ['creatinina', 'albumina', 'glicose', 'ureia', 'uréia',
+                    'proteínas', 'proteinas', 'sódio', 'potássio', 'cálcio',
+                    'leucócitos', 'hemácias', 'hemoglobina', 'cetona',
+                    'bilirrubina'];
+
+  // Rede de segurança para grafias que a lista ABREV não prevê. A HbA1c é
+  // lida pelo copiloto do SIGSS pelo rótulo "HbA1c" (CLAUDE.md, "Contratos"):
+  // "Hemoglobina Glicada - HbA1c" saía com o nome inteiro e não era lançada.
+  const ABREV_PADRAO = [
+    [/^hemoglobina\s+glic(?:ad|osilad)a\b|\bhba1c\b/i, 'HbA1c']
+  ];
+  function porPadrao(nome) {
+    const n = normaliza(nome);
+    const achado = ABREV_PADRAO.find(([re]) => re.test(n));
+    return achado ? achado[1] : null;
+  }
+
+  // "Transaminase Oxalacética - TGO", "Hemoglobina Glicada - HbA1c": quando o
+  // nome termina numa sigla depois de " - ", a sigla é o rótulo. O copiloto
+  // do SIGSS reconhece os exames pela sigla. Sigla = até 8 letras/números,
+  // sem espaço, com pelo menos 2 maiúsculas ("Ferro - Sérico" não é sigla).
+  function siglaDoNome(nome) {
+    const m = normaliza(nome).match(/\s-\s([A-Za-z0-9]{2,8})$/);
+    return m && (m[1].match(/[A-Z]/g) || []).length >= 2 ? m[1] : null;
+  }
+
+  function rotular(nome, abreviar, categoria) {
+    let r = abreviar
+      ? (achaEm(ABREV, nome) || siglaDoNome(nome) || porPadrao(nome) || nome)
+      : nome;
+    if (categoria === 'urina' && estaEm(AMBIGUOS, nome)) r = 'U-' + r;
+    return r;
+  }
+
+  /* --- blocos que saem agrupados em um único colchete --- */
+
+  // Junta os sub-resultados do FAN numa linha só.
+  function juntarFan(lista, o) {
+    const doFan = lista.filter(e =>
+      (e.secao && /fator\s+anti-?nuclear|\bfan\b/i.test(e.secao)) &&
+      !/fator\s+anti-?nuclear|\bfan\b/i.test(chave(e.nome)));
+    if (doFan.length < 2) return { item: null, usados: [] };
+    const partes = doFan.map(e => normaliza(e.nome) + ': ' + tirarUnidade(e.valor, o.unidades));
+    return { item: 'FAN: ' + partes.join(' - '), usados: doFan };
+  }
+
+  // TP (só o INR) e TTPA (paciente + controle), cada um em sua linha.
+  function juntarCoagulo(exames, o, avisos) {
+    const usados = [];
+    const linhas = [];
+    const seg = v => /s$/i.test(String(v).trim()) ? v : v + 's';
+
+    const doTap = exames.filter(e => e.secao && RE_TAP.test(e.secao) &&
+                                     !RE_TTPA.test(e.secao));
+    if (doTap.length) {
+      const inr = doTap.find(e => RE_INR.test(chave(e.nome)));
+      if (inr) {
+        linhas.push('TP - INR: ' + tirarUnidade(inr.valor, o.unidades));
+        usados.push.apply(usados, doTap);
+      } else {
+        avisos.push('TAP encontrado, mas sem INR/RNI legível. Confira no PDF.');
+      }
+    }
+
+    const doTtpa = exames.filter(e => e.secao && RE_TTPA.test(e.secao));
+    if (doTtpa.length) {
+      const pac = doTtpa.find(e => /paciente/i.test(chave(e.nome)));
+      const ctl = doTtpa.find(e => /controle/i.test(chave(e.nome)));
+      if (pac || ctl) {
+        const p = [];
+        if (pac) p.push('Paciente: ' + seg(tirarUnidade(pac.valor, o.unidades)));
+        if (ctl) p.push('Controle: ' + seg(tirarUnidade(ctl.valor, o.unidades)));
+        linhas.push('TTPA - ' + p.join(' '));
+        usados.push.apply(usados, doTtpa);
+        if (!pac || !ctl) {
+          avisos.push('TTPA incompleto (falta ' + (pac ? 'controle' : 'paciente') +
+                      '). Confira no PDF.');
+        }
+      } else {
+        avisos.push('TTPA encontrado, mas sem tempo legível. Confira no PDF.');
+      }
+    }
+    return { linhas, usados };
+  }
+
+  // Curva glicêmica (TOTG): as amostras num colchete só, na ordem do laudo,
+  // com a sobrecarga de glicose quando vier: [TOTG 75 g: jejum 80 · 60 min 128].
+  // Assim a glicose de jejum da curva não sai como uma glicemia solta.
+  const RE_CURVA = /curva\s+glic[êe]mica|toler[âa]ncia\s+(?:oral\s+)?[àa]\s+glicose|^totg\b/i;
+  const RE_SOBRECARGA = /quantidade\s+de\s+glicose|sobrecarga|dextrosol/i;
+  function rotuloAmostra(nome) {
+    const n = chave(nome);
+    if (/jejum|basal/.test(n)) return 'jejum';
+    const m = n.match(/(\d+)\s*(min|h)/);
+    return m ? m[1] + (m[2] === 'h' ? ' h' : ' min') : normaliza(nome);
+  }
+  function juntarCurva(exames, o) {
+    const daCurva = exames.filter(e => e.secao && RE_CURVA.test(e.secao));
+    const carga = daCurva.find(e => RE_SOBRECARGA.test(e.nome));
+    const amostras = daCurva.filter(e => e !== carga && /\d/.test(e.valor));
+    if (!amostras.length) return { item: null, usados: [] };
+    const g = carga ? paraNumero(carga.valor) : null;
+    const rot = (o.abreviar ? 'TOTG' : 'Curva glicêmica') + (g ? ' ' + String(g).replace('.', ',') + ' g' : '');
+    return {
+      item: rot + ': ' + amostras.map(e =>
+        rotuloAmostra(e.nome) + ' ' + tirarUnidade(e.valor, o.unidades)).join(' · '),
+      usados: daCurva
+    };
+  }
+
+  // Grupo ABO + fator RH num colchete só, com aviso se faltar um lado.
+  function juntarTipagem(exames, avisos) {
+    const abo = exames.find(e => RE_GRUPO_ABO.test(chave(e.nome)) ||
+                                 (e.secao && RE_GRUPO_ABO.test(chave(e.secao))));
+    const rh = exames.find(e => RE_FATOR_RH.test(chave(e.nome)) ||
+                                (e.secao && RE_FATOR_RH.test(chave(e.secao))));
+    if (!abo && !rh) return { item: null, usados: [] };
+
+    let sinal = null;
+    if (rh) {
+      if (/^positiv/i.test(normaliza(rh.valor))) sinal = '+';
+      else if (/^negativ/i.test(normaliza(rh.valor))) sinal = '-';
+      else sinal = normaliza(rh.valor);
+    }
+    const p = [];
+    if (abo) p.push(normaliza(abo.valor).toUpperCase());
+    if (sinal) p.push('RH ' + sinal);
+
+    if (!abo) avisos.push('Fator RH lido, mas o grupo ABO não foi encontrado. Confira no PDF.');
+    if (!rh) avisos.push('Grupo ABO lido, mas o fator RH não foi encontrado. Confira no PDF.');
+
+    return { item: 'Tipagem sanguínea: ' + p.join(' - '),
+             usados: [abo, rh].filter(Boolean) };
+  }
+
+  function montar(exames, opcoes) {
+    const o = Object.assign(
+      { abreviar: true, marcarAlterados: false, data: null, unidades: false,
+        avisos: null, separador: 'colchetes' },
+      opcoes || {});
+    const avisos = o.avisos || [];
+
+    const g = { hemograma: [], bioquimica: [], outros: [], sorologias: [],
+                reumato: [], urina: [], urinalise: [] };
+
+    // --- blocos especiais: consomem os exames antes do agrupamento normal ---
+    const fan = juntarFan(exames, o);
+    const coag = juntarCoagulo(exames, o, avisos);
+    const tip = juntarTipagem(exames, avisos);
+    const curva = juntarCurva(exames, o);
+    const consumidos = new Set([].concat(fan.usados, coag.usados, tip.usados, curva.usados));
+
+    for (const e of exames) {
+      if (consumidos.has(e)) continue;
+      if (e.urina) g.urinalise.push(e);
+      else g[categoriaDe(e)].push(e);
+    }
+
+    // --- hemograma: principais, ou tudo se houver alteração ---
+    const alterado = g.hemograma.some(e =>
+      !estaEm(HEMOGRAMA_NAO_EXPANDE, e.nome) &&
+      foraDaFaixa(e.valor, e.faixa));
+    if (!alterado) {
+      g.hemograma = g.hemograma.filter(e => estaEm(HEMOGRAMA_PRINCIPAIS, e.nome));
+    }
+
+    // --- exames com vários sub-valores: fica só o que interessa ---
+    const trocar = [];
+    for (const cat of ['bioquimica', 'outros']) {
+      g[cat] = g[cat].filter(e => {
+        const regra = SUBVALOR[chave(e.secao || '')];
+        if (regra && chave(e.nome) === regra.chave) {
+          trocar.push({ nome: regra.nome, valor: e.valor, faixa: e.faixa });
+          return false;
+        }
+        return true;
+      });
+    }
+    g.bioquimica = g.bioquimica.concat(trocar);
+
+    const valorDe = e => {
+      let v = e.valor;
+      if (estaEm(HEMOGRAMA_TODOS, e.nome)) v = soAbsoluto(v);
+      return tirarUnidade(v, o.unidades);
+    };
+
+    const item = e => rotular(e.nome, o.abreviar, categoriaDe(e)) + ': ' +
+      valorDe(e) + (o.marcarAlterados && foraDaFaixa(e.valor, e.faixa) ? ' *' : '');
+    const juntar = lista => formatarItens(lista, o.separador);
+
+    const b1 = [].concat(g.hemograma, g.bioquimica, g.outros).map(item);
+    if (curva.item) b1.push(curva.item);
+    if (tip.item) b1.push(tip.item);
+    const bReuma = (fan.item ? [fan.item] : []).concat(g.reumato.map(item));
+    const b2 = g.sorologias.map(item);
+    const b3 = g.urina.map(item);
+
+    // --- urinálise: só o que está alterado, em texto corrido ---
+    let b4 = null;
+    if (g.urinalise.length) {
+      const ruins = g.urinalise.filter(e => e.alterado);
+      b4 = ruins.length ? descreverEqu(ruins) : 'sem particularidades';
+    }
+
+    const partes = [];
+    if (b1.length) partes.push((o.data ? 'Lab ' + o.data + ': ' : 'Lab: ') + juntar(b1));
+    if (bReuma.length) partes.push('Reumato: ' + juntar(bReuma));
+    if (coag.linhas.length) partes.push(coag.linhas.map(l => juntar([l])).join('\n'));
+    if (b2.length) partes.push('Sorologias: ' + juntar(b2));
+    if (b3.length || b4) {
+      // "EQU: … [Urocultura: negativa]" ou, com barra, "EQU: … | Urocultura: negativa"
+      const u = [];
+      if (b4) u.push('EQU: ' + b4);
+      if (b3.length) u.push(juntar(b3));
+      partes.push('Urina/fezes: ' + u.join(o.separador === 'barra' ? ' | ' : ' '));
+    }
+    return partes.join('\n\n');
+  }
+
+  const RE_CULTURA_NEGATIVA = /n[ãa]o\s+houve\s+crescimento\s+bacteriano|aus[êe]ncia\s+de\s+crescimento|cultura\s+negativa/i;
+
+  // Exames cuja conclusão está numa frase, não num par nome/valor.
+  function regrasEspeciais(spans) {
+    const txt = normaliza(spans.map(s => s.text).join(' '));
+    const achados = [];
+    const semEspaco = txt.replace(/\s+/g, '').toLowerCase();
+    const fan = semEspaco.match(/amostra(n[ãa]o)?reagenteparaanticorposantic[ée]lula/);
+    if (fan) {
+      achados.push({
+        nome: 'FAN', valor: fan[1] ? 'Não reagente' : 'Reagente',
+        secao: 'fan', faixa: null, page: 99, y: 0
+      });
+    }
+    // Urocultura NEGATIVA: a frase vem logo abaixo do título. Positiva (germe,
+    // contagem, antibiograma) não tem formato conhecido: continua no aviso.
+    const tituloUroc = spans.find(s => /^urocultura$/i.test(normaliza(s.text)));
+    if (tituloUroc) {
+      const neg = spans.find(s => s.page === tituloUroc.page && s.y > tituloUroc.y &&
+        s.y < tituloUroc.y + 0.12 && RE_CULTURA_NEGATIVA.test(s.text));
+      if (neg) {
+        achados.push({ nome: 'Urocultura', valor: 'negativa', secao: 'urocultura',
+          faixa: null, page: neg.page, y: neg.y });
+      }
+    }
+    return achados;
+  }
+
+  function extrair(spans, opcoes) {
+    const avisos = [];
+    let exames = extrairExames(spans, CFG.minFont);
+    for (const e of regrasEspeciais(spans)) {
+      if (!exames.some(x => chave(x.nome) === chave(e.nome))) exames.push(e);
+    }
+
+    if (exames.length < 2) {
+      const alt = extrairExames(spans, CFG.minFontLoose);
+      if (alt.length > exames.length) {
+        exames = alt;
+        avisos.push('Layout diferente do esperado — confira com atenção.');
+      }
+    }
+
+    const tudo = spans.map(s => s.text).join(' ').toLowerCase();
+    // Urocultura negativa foi lida; sem crescimento, não há antibiograma.
+    const urocNegativa = exames.some(e => e.secao === 'urocultura' && e.valor === 'negativa');
+    const naoLidos = [];
+    for (const c of COMPLEXOS) {
+      if (c.chave === 'urocultura' && urocNegativa) continue;
+      if (tudo.includes(c.chave) && naoLidos.indexOf(c.nome) === -1) naoLidos.push(c.nome);
+    }
+    if (naoLidos.length) {
+      avisos.push('Não consegui ler: ' + naoLidos.join(', ') + '. Digite manualmente.');
+    }
+    if (!exames.length) {
+      avisos.push('Nenhum valor encontrado. O PDF é de um laboratório conhecido?');
+    }
+
+    for (const t of titulosSemValor(spans, exames)) {
+      if (urocNegativa && /sensibilidade|antibiograma|antimicrobian/i.test(t)) continue;
+      avisos.push('Achei o título "' + t + '" mas não consegui ler o resultado. Digite manualmente.');
+    }
+
+    const opts = Object.assign({}, opcoes || {}, { avisos });
+    return {
+      exames, avisos,
+      texto: exames.length ? montar(exames, opts) : ''
+    };
+  }
+
+  /* Rede de segurança contra falha silenciosa: todo título de exame
+     (corpo maior, coluna da esquerda) precisa ter virado algum resultado.
+     Se não virou, o exame sumiu — e isso tem que aparecer como aviso.   */
+  const TITULO_MIN = 0.016;
+
+  // Linha em corpo grande: é título de exame ou é o resultado?
+  const SO_VALOR =
+    /^[<>]?\s*\d[\d.,]*(?:\s+[<>]?[\d.,]+)*\s*[A-Za-zÀ-ÿ%\/³²µμ.]{0,14}\.?$/;
+  function pareceTituloDeExame(t) {
+    if (t.length < 3 || !/[A-Za-zÀ-ÿ]{3}/.test(t)) return false;
+    if (LIXO.test(t) || URINALISE_TITULO.test(t)) return false;
+    if (VALOR_COMPARATIVO.test(t) || PALAVRA_RESULTADO.test(t)) return false;
+    if (NOME_COM_NUMERO.test(t)) return true;   // "25-OH-Vitamina D" é título
+    if (SO_VALOR.test(t)) return false;          // "3 mm", "591 pg/mL"
+    return true;
+  }
+
+  function titulosSemValor(spans, exames) {
+    const cabecas = spans.filter(s =>
+      s.y > CFG.headerFrac && s.y < CFG.footerFrac &&
+      s.x < CFG.leftColMax && s.h >= TITULO_MIN && normaliza(s.text));
+
+    const titulos = agruparLinhas(cabecas, CFG.lineTol)
+      .map(l => normaliza(l.texto).replace(/\s*:\s*$/, ''))
+      // No BIOLAB o VALOR é impresso num corpo MAIOR que o título, então
+      // aqui entram valores também. Descartamos tudo que é claramente
+      // resultado, senão a rede de segurança vira barulho e é ignorada.
+      .filter(pareceTituloDeExame)
+      // "GLICEMIA MÉDIA ESTIMADA: 283,4 mg/dL" vem numa linha só, em corpo
+      // grande: compara só o que vem antes dos dois-pontos
+      .filter(t => !estaEm(OMITIDOS, t.split(':')[0]));
+
+    const cobertos = [];
+    for (const e of exames) {
+      cobertos.push(compacta(e.nome));
+      if (e.secao) cobertos.push(compacta(e.secao));
+    }
+
+    const falta = [];
+    for (const t of titulos) {
+      const c = compacta(t);
+      if (!c) continue;
+      const ok = cobertos.some(k => k && (k === c || k.indexOf(c) !== -1 || c.indexOf(k) !== -1));
+      if (!ok && falta.indexOf(t) === -1) falta.push(t);
+    }
+    return falta;
+  }
+
+  // Procura um exame pelo nome, ignorando espaços/pontos. Se pedirmos
+  // "creatinina", devolve a SÉRICA (a urinária fica na seção de urina).
+  function acharExame(exames, nome, categoria) {
+    const alvo = compacta(nome);
+    return exames.find(e =>
+      compacta(e.nome) === alvo &&
+      (categoria ? categoriaDe(e) === categoria : categoriaDe(e) !== 'urina')
+    ) || null;
+  }
+
+  function valorNumerico(exames, nome, categoria) {
+    const e = acharExame(exames, nome, categoria);
+    return e ? paraNumero(e.valor) : null;
+  }
+
+  const API = {
+    extrair, montar, extrairExames, agruparLinhas, paraNumero, todosNumeros,
+    acharExame, valorNumerico, compacta, formatarItens, descreverEqu,
+    lerFaixa, foraDaFaixa, categoriaDe, rotular, chave,
+    CFG, ABREV, HEMOGRAMA_PRINCIPAIS, HEMOGRAMA_TODOS
+  };
+  root.CalilParser = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+
+<!-- ===== texto.js ===== -->
+<script>
+/* =====================================================================
+   texto.js — modo "Ctrl+A / Ctrl+C" (colar).
+
+   Quando o PDF é copiado, a ordem do texto se embaralha: os valores
+   aparecem longe dos nomes, e às vezes colados neles. Aqui só extraímos
+   os padrões em que dá para ter certeza de qual valor pertence a qual
+   exame. O que não for certo fica de fora e é contado, para você saber
+   que faltou algo.
+
+   Regra de ouro: preferimos deixar faltando a chutar.
+   ===================================================================== */
+(function (root) {
+  'use strict';
+
+  const P = root.CalilParser ||
+    (typeof require !== 'undefined' ? require('./parser.js') : null);
+
+  // Nome do exame -> como sai no texto final.
+  const EXAMES = {
+    'glicose': 'Glicose',
+    'colesterol total': 'CT',
+    'colesterol hdl': 'HDL',
+    'colesterol ldl': 'LDL',
+    'triglicerídeos': 'TG',
+    'ácido úrico': 'Ác. úrico',
+    'creatinina': 'Creat',
+    'ureia': 'Ureia',
+    'uréia': 'Ureia',
+    'sódio': 'Na',
+    'potássio': 'K',
+    'tsh ultra sensível': 'TSH',
+    'tsh': 'TSH',
+    't4 livre': 'T4L',
+    'psa ultra sensível': 'PSA',
+    'fator reumatóide - determinação quantitativa': 'FR',
+    'fator reumatoide - determinação quantitativa': 'FR',
+    'vdrl': 'VDRL',
+    'hbsag': 'HBsAg',
+    'tgo': 'TGO', 'tgp': 'TGP', 'ggt': 'GGT'
+  };
+
+  const UNIDADE_VALOR =
+    /^([<>]?\s*\d[\d.]*(?:,\d+)?)\s*(mg\/dL|g\/dL|mEq\/L|ng\/mL|ng\/dL|UI\/mL|U\/L|microUI\/mL|%|mm\/h)\s*$/i;
+
+  function limpa(s) { return String(s || '').replace(/\s+/g, ' ').trim(); }
+  function ch(s) { return limpa(s).toLowerCase().replace(/\s*:\s*$/, ''); }
+
+  function extrairTexto(bruto, opcoes) {
+    const linhas = String(bruto || '').split(/\r?\n/).map(limpa).filter(Boolean);
+    const achados = [];
+    const avisos = [];
+    let naoIdentificados = 0;
+
+    // --- padrão principal: NOME / Material / VALOR ---
+    for (let i = 0; i < linhas.length - 2; i++) {
+      const nome = ch(linhas[i]);
+      if (!(nome in EXAMES)) continue;
+      if (!/^material\b/i.test(linhas[i + 1])) continue;
+      const m = linhas[i + 2].match(UNIDADE_VALOR);
+      if (m) achados.push({ rotulo: EXAMES[nome], valor: m[1].trim() });
+    }
+
+    // --- HbA1c: costuma vir grudada ("7,4 %HEMOGLOBINA GLICADA (A1C):") ---
+    const a1c = bruto.match(/([\d,]+)\s*%\s*HEMOGLOBINA\s+GLICADA\s*\(A1C\)/i) ||
+                bruto.match(/HEMOGLOBINA\s+GLICADA\s*\(A1C\)\s*:?\s*([\d,]+)\s*%/i);
+    if (a1c) achados.push({ rotulo: 'HbA1c', valor: a1c[1] });
+
+    // --- eletrólitos e PSA: NOME / MATERIAL / VALOR, sem a palavra "Material" ---
+    const blocos = [
+      { re: /POT[ÁA]SSIO\s*\n\s*SORO\s*\n\s*([\d,]+)\s*mEq\/L/i, rotulo: 'K' },
+      { re: /S[ÓO]DIO\s*\n\s*SANGUE\s*\n\s*([\d,]+)\s*mEq\/L/i, rotulo: 'Na' },
+      { re: /PSA\s+ULTRA\s+SENS[ÍI]VEL\s*\n\s*SORO\s*\n\s*([\d,]+)\s*ng\/mL/i, rotulo: 'PSA' }
+    ];
+    for (const b of blocos) {
+      const m = bruto.match(b.re);
+      if (m) achados.push({ rotulo: b.rotulo, valor: m[1] });
+    }
+
+    // --- sorologias e FAN ---
+    const semEsp = bruto.replace(/\s+/g, '').toLowerCase();
+    if (/amostra(n[ãa]o)?reagenteparaanticorposantic[ée]lula/.test(semEsp)) {
+      achados.push({
+        rotulo: 'FAN',
+        valor: /amostran[ãa]oreagentepara/.test(semEsp) ? 'Não reagente' : 'Reagente'
+      });
+    }
+
+    // --- urinálise: só o que estiver alterado ---
+    const urina = urinaliseTexto(bruto);
+
+    // quantos valores com unidade ficaram sem dono?
+    for (const l of linhas) if (UNIDADE_VALOR.test(l)) naoIdentificados++;
+    naoIdentificados = Math.max(0, naoIdentificados - achados.length);
+
+    // duplicados (o texto repete o cabeçalho a cada página)
+    const vistos = new Set();
+    const unicos = achados.filter(a => {
+      if (vistos.has(a.rotulo)) return false;
+      vistos.add(a.rotulo); return true;
+    });
+
+    if (!unicos.length) {
+      avisos.push('Não reconheci nenhum exame. O texto colado é de um laudo Calil?');
+    }
+    avisos.push('Modo "colar" é menos confiável que arrastar o PDF: ' +
+                'o hemograma não é extraído e alguns exames podem faltar. ' +
+                'Confira sempre com o laudo.');
+    if (naoIdentificados > 0) {
+      avisos.push(naoIdentificados + ' valor(es) apareceram no texto mas não ' +
+                  'consegui dizer a que exame pertencem — confira no laudo.');
+    }
+
+    // Separador: colchetes (padrão) ou barra, como no parser (formatarItens)
+    const sep = opcoes && opcoes.separador;
+    const partes = [];
+    if (unicos.length) {
+      partes.push((opcoes && opcoes.data ? 'Lab ' + opcoes.data + ': ' : 'Lab: ') +
+        P.formatarItens(unicos.map(a => a.rotulo + ': ' + a.valor), sep));
+    }
+    if (urina) partes.push('Urina/fezes: EQU: ' + equTexto(urina, sep));
+
+    return { exames: unicos, avisos, texto: partes.join('\n\n') };
+  }
+
+  // EQU do modo colar. Com colchetes, como sempre foi: "[U-Proteínas: Presente]".
+  // Com barra, em texto corrido, igual ao do PDF: "Proteínas presente".
+  function equTexto(alterados, sep) {
+    if (!alterados.length) return 'sem particularidades';
+    return sep === 'barra'
+      ? P.descreverEqu(alterados)
+      : alterados.map(a => '[U-' + a.nome + ': ' + a.valor + ']').join(' ');
+  }
+
+  // Devolve null (não há urinálise no texto) ou a lista do que está alterado.
+  function urinaliseTexto(bruto) {
+    if (!/URIN[ÁA]LISE|EQU\b/i.test(bruto)) return null;
+    const alterados = [];
+    const pares = [
+      ['Proteínas', /Prote[íi]nas\s*\n?\s*(Ausente|Presente|Tra[çc]os?|\+[^\n]*)/i],
+      ['Glicose', /Glicose\s*\n?\s*(Ausente|Presente|\+[^\n]*)/i],
+      ['Nitrito', /Nitrito\s*\n?\s*(Negativo|Positivo)/i],
+      ['Hemoglobina', /Hemoglobina\s*\n?\s*(Ausente|Presente|\+[^\n]*)/i]
+    ];
+    for (const [nome, re] of pares) {
+      const m = bruto.match(re);
+      if (m && !/^(ausente|negativo|normal)$/i.test(limpa(m[1]))) {
+        alterados.push({ nome, valor: limpa(m[1]) });
+      }
+    }
+    return alterados;
+  }
+
+  const API = { extrairTexto, EXAMES };
+  root.CalilTexto = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+
+<!-- ===== calc.js ===== -->
+<script>
+/* =====================================================================
+   calc.js — calculadoras clínicas.
+
+   Regra deste arquivo: só entra fórmula que possa ser conferida contra
+   valores publicados. Nada é estimado "de cabeça".
+   ===================================================================== */
+(function (root) {
+  'use strict';
+
+  /* ===================================================================
+     TFG — CKD-EPI 2021 (sem raça)
+
+     Padrão adotado no Brasil pela SBN e pela SBPC/ML.
+
+     TFG = 142 × min(Cr/κ, 1)^α × max(Cr/κ, 1)^(-1,200)
+               × 0,9938^idade × 1,012 (se mulher)
+
+       κ = 0,7 (mulher)   0,9 (homem)
+       α = -0,241 (mulher)  -0,302 (homem)
+
+     ATENÇÃO: o consenso SBN/SBPC saiu com ERRO DE SINAL no expoente
+     (publicaram 1,200 em vez de -1,200) e precisou de errata em 2025.
+     Quem copiar a fórmula do PDF original vai calcular errado. Os testes
+     em test-calc.js existem por causa disso — não os apague.
+     =================================================================== */
+  function ckdEpi2021(p) {
+    const cr = Number(p.creatinina);
+    const idade = Number(p.idade);
+    const sexo = String(p.sexo || '').toUpperCase();
+
+    if (!isFinite(cr) || cr <= 0) return { erro: 'creatinina inválida' };
+    if (!isFinite(idade) || idade < 18) {
+      return { erro: 'idade inválida (a fórmula é para adultos ≥ 18 anos)' };
+    }
+    if (sexo !== 'M' && sexo !== 'F') return { erro: 'informe o sexo' };
+
+    // Guarda contra creatinina urinária (ordem de 100 mg/dL) entrando aqui.
+    if (cr > 20) {
+      return { erro: 'creatinina muito alta para ser sérica — é a urinária?' };
+    }
+
+    const k = (sexo === 'F') ? 0.7 : 0.9;
+    const a = (sexo === 'F') ? -0.241 : -0.302;
+    const razao = cr / k;
+
+    let tfg = 142
+      * Math.pow(Math.min(razao, 1), a)
+      * Math.pow(Math.max(razao, 1), -1.200)
+      * Math.pow(0.9938, idade);
+    if (sexo === 'F') tfg *= 1.012;
+
+    return { tfg: Math.round(tfg), estagio: estagioTFG(tfg) };
+  }
+
+  // Estágios KDIGO (só a parte de TFG; G3 exige também albuminúria e
+  // cronicidade > 3 meses para fechar diagnóstico de DRC).
+  function estagioTFG(tfg) {
+    if (tfg >= 90) return 'G1';
+    if (tfg >= 60) return 'G2';
+    if (tfg >= 45) return 'G3a';
+    if (tfg >= 30) return 'G3b';
+    if (tfg >= 15) return 'G4';
+    return 'G5';
+  }
+
+  /* ===================================================================
+     LDL calculado a partir de CT, HDL e triglicerídeos.
+
+     Duas equações, porque nenhuma serve para tudo:
+
+     FRIEDEWALD (1972) — LDL = CT − HDL − TG/5.
+       O divisor fixo 5 assume razão TG/VLDL constante, o que é falso
+       quando o TG sobe e quando o LDL é baixo. Subestima o LDL nos dois
+       casos — justamente nos pacientes em que a decisão de estatina é
+       mais apertada. Inválida com TG ≥ 400.
+
+     SAMPSON / NIH equação 2 (Sampson M et al., JAMA Cardiol 2020;5:540-548)
+       LDL = CT/0,948 − HDL/0,971
+             − (TG/8,56 + TG×não-HDL/2140 − TG²/16100) − 9,44
+       Termo de VLDL quadrático, ajustado por TG e não-HDL. Validada até
+       TG 800 mg/dL — é a indicada quando o TG é o problema.
+
+     Tudo em mg/dL, que é como o Calil e o BIOLAB imprimem.
+
+     Martin-Hopkins (JAMA 2013) NÃO está aqui de propósito: depende de
+     uma tabela de 180 células (30 faixas de TG × 6 de não-HDL) publicada
+     no suplemento do artigo. São 180 números que não dá para reproduzir
+     de memória, e um dígito errado produz um LDL plausível e errado.
+     Para acrescentar: copiar a tabela do suplemento, preencher, e
+     acrescentar em test-calc.js casos conferidos na calculadora oficial
+     da Johns Hopkins. Para TG alto o Sampson é o mais indicado mesmo —
+     o próprio Martin-Hopkins não se propõe a valer com TG ≥ 400.
+
+     >>> FALTA CONFERIR: os coeficientes do Sampson foram conferidos em
+     duas fontes independentes que batem entre si, mas ainda não contra a
+     calculadora oficial do NIH. Confira um ou dois pacientes reais antes
+     de confiar — como foi feito com o PREVENT.
+     =================================================================== */
+  const LDL = {
+    // Acima disto o Sampson sai da faixa em que foi validado.
+    TG_MAX: 800,
+    // Acima disto Friedewald não vale (consenso antigo e pacífico).
+    TG_MAX_FRIEDEWALD: 400,
+
+    friedewald: function (ct, hdl, tg) {
+      return ct - hdl - tg / 5;
+    },
+
+    sampson: function (ct, hdl, tg) {
+      const naoHdl = ct - hdl;
+      return ct / 0.948
+           - hdl / 0.971
+           - (tg / 8.56 + tg * naoHdl / 2140 - tg * tg / 16100)
+           - 9.44;
+    },
+
+    /* Devolve o LDL recomendado, o da outra equação para comparação, e o
+       motivo da escolha. Recusa em vez de chutar. */
+    calcular: function (p) {
+      const ct = Number(p.colesterolTotal);
+      const hdl = Number(p.hdl);
+      const tg = Number(p.triglicerideos);
+
+      if (!isFinite(ct) || ct <= 0) return { erro: 'colesterol total inválido' };
+      if (!isFinite(hdl) || hdl <= 0) return { erro: 'HDL inválido' };
+      if (!isFinite(tg) || tg <= 0) return { erro: 'triglicerídeos inválidos' };
+      if (hdl >= ct) return { erro: 'HDL maior ou igual ao colesterol total — confira os valores' };
+
+      if (tg > this.TG_MAX) {
+        return {
+          erro: 'triglicerídeos acima de ' + this.TG_MAX + ' mg/dL — nenhuma ' +
+                'equação vale aqui. Peça LDL direto'
+        };
+      }
+
+      const s = Math.round(this.sampson(ct, hdl, tg) * 10) / 10;
+      const avisos = [];
+      let f = null;
+
+      if (tg < this.TG_MAX_FRIEDEWALD) {
+        f = Math.round(this.friedewald(ct, hdl, tg) * 10) / 10;
+        if (Math.abs(f - s) >= 10) {
+          avisos.push('As duas equações discordam em ' + (Math.round(Math.abs(f - s) * 10) / 10) +
+                      ' mg/dL. O Sampson é o mais confiável aqui; o laudo provavelmente traz o Friedewald.');
+        }
+      } else {
+        avisos.push('TG ≥ ' + this.TG_MAX_FRIEDEWALD + ' mg/dL: a equação de Friedewald não vale ' +
+                    '(é a que a maioria dos laudos usa — desconfie do LDL impresso).');
+      }
+
+      if (s < 0) {
+        return { erro: 'a conta deu LDL negativo — confira os valores digitados' };
+      }
+      if (s < 40) {
+        avisos.push('LDL muito baixo: confirme com dosagem direta antes de usar para decidir conduta.');
+      }
+
+      return {
+        ldl: s,
+        equacao: 'Sampson/NIH 2020',
+        friedewald: f,
+        avisos: avisos
+      };
+    }
+  };
+
+  function imc(pesoKg, alturaCm) {
+    const p = Number(pesoKg), a = Number(alturaCm) / 100;
+    if (!isFinite(p) || !isFinite(a) || p <= 0 || a <= 0) return null;
+    const v = p / (a * a);
+    return Math.round(v * 10) / 10;
+  }
+
+  /* ===================================================================
+     PREVENT (AHA 2024) — modelo BASE, risco em 10 anos.
+     Adotado pela Diretriz Brasileira de Dislipidemia e Prevenção da
+     Aterosclerose (SBC 2025), para 30 a 79 anos.
+
+     Coeficientes: Khan SS et al., Circulation 2024;149:430-449.
+     Extraídos do pacote R "preventr" v0.12.0 (CRAN, GPL), arquivo
+     R/sysdata.rda, tabela base_10yr — a mesma implementação usada e
+     revisada pela comunidade. As transformações abaixo reproduzem
+     R/estimate_risk.R do mesmo pacote.
+
+     A ORDEM dos 23 termos importa e é a mesma da tabela original.
+     Não reordene sem refazer os testes.
+
+     DUAS conferências independentes, ambas em test-calc.js:
+       1. o caso publicado no README do preventr (mulher, 50 anos)
+          reproduz exatamente — total CVD 0,147 e ASCVD 0,092;
+       2. os 1000 vetores de prevent-vetores.json, apurados na própria
+          calculadora oficial da AHA (professional.heart.org), em
+          precisão cheia: diferença máxima 0,000256 ponto percentual.
+
+     O código da AHA NÃO está no repositório. Uma versão anterior deste
+     teste o trazia colado em test-calc.js e foi removida — era código de
+     terceiro sem licença. Só a tabela de resultados ficou.
+
+     Ou seja: duas fontes independentes (o pacote R e a calculadora do
+     site oficial) produzem o mesmo número.
+     =================================================================== */
+  const PREVENT = {
+    DISPONIVEL: true,
+    faixaEtaria: [30, 79],
+
+    // Limites de entrada da calculadora oficial da AHA.
+    limites: {
+      idade: [30, 79], colesterolTotal: [130, 320], hdl: [20, 100],
+      pas: [90, 200], imc: [18.5, 39.9], tfg: [15, 140]
+    },
+
+    COEFICIENTES: {
+      female_total_cvd: [0.793933, 0.030524, -0.160686, -0.239400, 0.360078, 0.866760, 0.536074, 0.000000, 0.000000, 0.604592, 0.043377, 0.315167, -0.147765, -0.066361, 0.119788, -0.081972, 0.030677, -0.094635, -0.270570, -0.078715, 0.000000, -0.163781, -3.307728],
+      male_total_cvd: [0.768853, 0.073617, -0.095443, -0.434735, 0.336266, 0.769286, 0.438687, 0.000000, 0.000000, 0.537898, 0.016483, 0.288879, -0.133735, -0.047592, 0.150273, -0.051787, 0.019117, -0.104948, -0.225195, -0.089507, 0.000000, -0.154370, -3.031168],
+      female_ascvd: [0.719883, 0.117697, -0.151185, -0.083536, 0.359285, 0.834858, 0.483108, 0.000000, 0.000000, 0.486462, 0.039778, 0.226531, -0.059237, -0.039576, 0.084442, -0.056784, 0.032569, -0.103598, -0.241754, -0.079114, 0.000000, -0.167149, -3.819975],
+      male_ascvd: [0.709985, 0.165866, -0.114429, -0.283721, 0.323998, 0.718960, 0.395697, 0.000000, 0.000000, 0.369007, 0.020362, 0.203652, -0.086558, -0.032292, 0.114563, -0.030000, 0.023275, -0.092702, -0.201852, -0.097053, 0.000000, -0.121708, -3.500655]
+    },
+
+    // Reproduz `prep_data_for_use` do preventr. Colesterol em mg/dL.
+    termos: function (d) {
+      const idade = (d.idade - 55) / 10;
+      const naoHdl = (d.colesterolTotal - d.hdl) * 0.02586 - 3.5;
+      const hdl = (d.hdl * 0.02586 - 1.3) / 0.3;
+      const pasBaixa = (Math.min(d.pas, 110) - 110) / 20;
+      const pasAlta = (Math.max(d.pas, 110) - 130) / 20;
+      const dm = d.diabetes ? 1 : 0;
+      const fumo = d.tabagismo ? 1 : 0;
+      const imcBaixo = (Math.min(d.imc, 30) - 25) / 5;
+      const imcAlto = (Math.max(d.imc, 30) - 30) / 5;
+      const tfgBaixa = (Math.min(d.tfg, 60) - 60) / -15;
+      const tfgAlta = (Math.max(d.tfg, 60) - 90) / -15;
+      const antiHas = d.antiHipertensivo ? 1 : 0;
+      const estatina = d.estatina ? 1 : 0;
+
+      return [
+        idade, naoHdl, hdl, pasBaixa, pasAlta, dm, fumo,
+        imcBaixo, imcAlto, tfgBaixa, tfgAlta, antiHas, estatina,
+        antiHas * pasAlta, estatina * naoHdl,
+        idade * naoHdl, idade * hdl, idade * pasAlta, idade * dm,
+        idade * fumo, idade * imcAlto, idade * tfgBaixa,
+        1                                   // constante
+      ];
+    },
+
+    conferir: function (d) {
+      const faltando = [];
+      if (d.sexo !== 'M' && d.sexo !== 'F') faltando.push('sexo');
+      const L = this.limites;
+      const checa = function (v, lim, nome) {
+        if (!(typeof v === 'number' && isFinite(v))) { faltando.push(nome); return; }
+        if (v < lim[0] || v > lim[1]) {
+          faltando.push(nome + ' fora de ' + lim[0] + '–' + lim[1]);
+        }
+      };
+      checa(d.idade, L.idade, 'idade');
+      checa(d.colesterolTotal, L.colesterolTotal, 'colesterol total');
+      checa(d.hdl, L.hdl, 'HDL');
+      checa(d.pas, L.pas, 'PA sistólica');
+      checa(d.imc, L.imc, 'IMC (peso e altura)');
+      checa(d.tfg, L.tfg, 'TFG');
+      return { completo: faltando.length === 0, faltando: faltando };
+    },
+
+    calcular: function (d) {
+      const c = this.conferir(d);
+      if (!c.completo) return { erro: 'faltam: ' + c.faltando.join(', ') };
+
+      const v = this.termos(d);
+      const sexo = (d.sexo === 'F') ? 'female' : 'male';
+      const saida = {};
+
+      ['total_cvd', 'ascvd'].forEach(function (desfecho) {
+        const b = PREVENT.COEFICIENTES[sexo + '_' + desfecho];
+        let lo = 0;
+        for (let i = 0; i < b.length; i++) lo += b[i] * v[i];
+        const p = Math.exp(lo) / (1 + Math.exp(lo));
+        saida[desfecho] = Math.round(p * 1000) / 10;   // em %
+      });
+
+      return saida;   // { total_cvd: 14.7, ascvd: 9.2 }
+    }
+  };
+
+
+  const API = { ckdEpi2021, estagioTFG, imc, LDL, PREVENT };
+  root.CalilCalc = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var zona = $('zona'), entrada = $('arquivos'),
+      resultados = $('resultados'), avisoGeral = $('avisoGeral'), modo = $('modo');
+  var opts = ['optAbrev', 'optData', 'optMarcar', 'optUnid', 'optBarra'];
+  var fichas = [];          // { dados, el, textarea }
+  var pdfjsLib = null;
+
+  /* ---------------- carregar a biblioteca pdf.js ---------------- */
+  // './pdf.js' (build UMD, versão 3.x) é o que funciona ao abrir esta
+  // página direto do computador — o Firefox bloqueia módulos em file://
+  var FONTES = ['./pdf.js', './build/pdf.js', './pdf.min.js'];
+
+  function carregarScript(url, comoModulo) {
+    return new Promise(function (ok, erro) {
+      var s = document.createElement('script');
+      if (comoModulo) s.type = 'module';
+      s.src = url;
+      s.onload = function () { ok(url); };
+      s.onerror = function () { erro(new Error(url)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function caminhoWorker(url) {
+    if (/pdf\.min\.mjs$/.test(url)) return url.replace('pdf.min.mjs', 'pdf.worker.min.mjs');
+    if (/pdf\.mjs$/.test(url))       return url.replace('pdf.mjs', 'pdf.worker.mjs');
+    if (/pdf\.min\.js$/.test(url))  return url.replace('pdf.min.js', 'pdf.worker.min.js');
+    return url.replace(/pdf\.js$/, 'pdf.worker.js');
+  }
+
+  function achaLib() {
+    return window.pdfjsLib || window['pdfjs-dist/build/pdf'] || null;
+  }
+
+  async function prepararPdfjs() {
+    for (var i = 0; i < FONTES.length; i++) {
+      var url = FONTES[i];
+      var ehModulo = /\.mjs$/.test(url);
+      try {
+        if (ehModulo) {
+          var m = await import(url);
+          pdfjsLib = m;
+        } else {
+          await carregarScript(url, false);
+          pdfjsLib = achaLib();
+        }
+        if (pdfjsLib && pdfjsLib.getDocument) {
+          var local = url.charAt(0) === '.';
+          modo.textContent = local ? 'pronto · offline' : 'pronto · biblioteca da internet';
+          try {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = caminhoWorker(url);
+          } catch (e) {}
+          return true;
+        }
+      } catch (e) { /* tenta a próxima */ }
+    }
+    modo.textContent = 'biblioteca não encontrada';
+    mostrarGeral('er',
+      '<b>Falta a biblioteca pdf.js.</b> Baixe o pacote ' +
+      '<code>pdfjs-3.11.174-legacy-dist.zip</code> em ' +
+      'github.com/mozilla/pdf.js/releases e copie <code>pdf.js</code> e ' +
+      '<code>pdf.worker.js</code> (da pasta <code>build/</code>) para a mesma ' +
+      'pasta deste arquivo. Veja o LEIA-ME.');
+    return false;
+  }
+
+  /* ---------------- utilidades ---------------- */
+  function mostrarGeral(tipo, html) {
+    avisoGeral.innerHTML = '<div class="msg ' + tipo + '">' + html + '</div>';
+  }
+  function limparGeral() { avisoGeral.innerHTML = ''; }
+
+  function escapar(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  async function copiar(txt, ta) {
+    try {
+      await navigator.clipboard.writeText(txt);
+      return true;
+    } catch (e) {
+      try {
+        ta.focus(); ta.select();
+        var ok = document.execCommand('copy');
+        window.getSelection().removeAllRanges();
+        return ok;
+      } catch (e2) { return false; }
+    }
+  }
+
+  // "[CT: 168] [HDL: 56]" (padrão) ou "CT: 168 | HDL: 56" (opção)
+  function separadorAtual() { return $('optBarra').checked ? 'barra' : 'colchetes'; }
+
+  function opcoesAtuais(data) {
+    return {
+      abreviar: $('optAbrev').checked,
+      marcarAlterados: $('optMarcar').checked,
+      unidades: $('optUnid').checked,
+      data: $('optData').checked ? data : null,
+      separador: separadorAtual()
+    };
+  }
+
+  try {
+    var salvo = JSON.parse(localStorage.getItem('extratorCalil') || '{}');
+    opts.forEach(function (id) { if (id in salvo) $(id).checked = salvo[id]; });
+  } catch (e) {}
+
+  function salvarOpcoes() {
+    try {
+      var o = {};
+      opts.forEach(function (id) { o[id] = $(id).checked; });
+      localStorage.setItem('extratorCalil', JSON.stringify(o));
+    } catch (e) {}
+  }
+
+  /* ---------------- PDF -> spans ---------------- */
+  async function spansDoPdf(buffer) {
+    var doc = await pdfjsLib.getDocument({
+      data: buffer, isEvalSupported: false, disableFontFace: true
+    }).promise;
+
+    var spans = [];
+    for (var n = 1; n <= doc.numPages; n++) {
+      var pag = await doc.getPage(n);
+      var v = pag.getViewport({ scale: 1 });
+      var conteudo = await pag.getTextContent();
+      for (var k = 0; k < conteudo.items.length; k++) {
+        var it = conteudo.items[k];
+        var t = (it.str || '').replace(/\s+/g, ' ').trim();
+        if (!t) continue;
+        var m = it.transform;
+        spans.push({
+          text: t,
+          x: m[4] / v.width,
+          y: (v.height - m[5]) / v.height,
+          h: (Math.hypot(m[2], m[3]) || it.height || 0) / v.height,
+          page: n
+        });
+      }
+    }
+    await doc.destroy();
+    return spans;
+  }
+
+  function lerCabecalho(spans) {
+    var cab = spans.filter(function (s) { return s.page === 1 && s.y < 0.24; })
+      .sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); })
+      .map(function (s) { return s.text; }).join(' ');
+    var nome = cab.match(
+      /Paciente\s*[.: ]*\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,60}?)\s+(?:CPF|Idade|RG|Data)/i);
+    // Calil imprime "28/07/2026"; BIOLAB imprime "28/07/26 às 10:15".
+    var data = cab.match(/Data\s*Req\.?\s*[.: ]*\s*(\d{2}\/\d{2}\/(?:\d{4}|\d{2}))(?!\d)/i);
+    var dataTxt = null;
+    if (data) {
+      dataTxt = data[1];
+      if (/\/\d{2}$/.test(dataTxt)) dataTxt = dataTxt.replace(/\/(\d{2})$/, '/20$1');
+    }
+    var idade = cab.match(/Idade\s*[.: ]*\s*(\d{1,3})\s*Anos/i);
+    return {
+      paciente: nome ? nome[1].trim() : null,
+      data: dataTxt,
+      idade: idade ? parseInt(idade[1], 10) : null
+    };
+  }
+
+  /* ---------------- painel de cálculo ---------------- */
+  function campo(id, rot, tipo) {
+    if (tipo === 'select') {
+      return '<div class="campo" data-campo="' + id + '"><label>' + rot + '</label>' +
+        '<select data-in="' + id + '">' +
+        '<option value="">—</option><option value="M">Masculino</option>' +
+        '<option value="F">Feminino</option></select>' +
+        '<span class="fonte"></span></div>';
+    }
+    return '<div class="campo" data-campo="' + id + '"><label>' + rot + '</label>' +
+      '<input type="text" inputmode="decimal" data-in="' + id + '">' +
+      '<span class="fonte"></span></div>';
+  }
+  function marca(id, rot) {
+    return '<label><input type="checkbox" data-in="' + id + '"> ' + rot + '</label>';
+  }
+
+  // Mesmo critério do parser: ponto antes de 3 dígitos é milhar ("1.200"),
+  // senão é decimal. "1.2" digitado no teclado americano é 1,2, não 12.
+  function num(v) { return CalilParser.paraNumero(v); }
+  function br(n, casas) {
+    if (n === null || n === undefined) return '';
+    return String(casas === undefined ? n : n.toFixed(casas)).replace('.', ',');
+  }
+
+  function montarCalc(el, d) {
+    var ex = (d.resultado && d.resultado.exames) || [];
+    var pega = function (nome, cat) {
+      try { return CalilParser.valorNumerico(ex, nome, cat); } catch (e) { return null; }
+    };
+
+    // pré-preenche a partir do laudo e marca a origem
+    var doPdf = {
+      idade: d.idade,
+      creatinina: pega('creatinina'),
+      ct: pega('colesterol total'),
+      hdl: pega('colesterol hdl'),
+      tg: pega('triglicerídeos')
+    };
+    Object.keys(doPdf).forEach(function (k) {
+      if (doPdf[k] === null || doPdf[k] === undefined) return;
+      var inp = el.querySelector('[data-in="' + k + '"]');
+      if (!inp) return;
+      inp.value = br(doPdf[k]);
+      var box = el.querySelector('[data-campo="' + k + '"]');
+      box.classList.add('dopdf');
+      box.querySelector('.fonte').textContent = 'do laudo — confira';
+    });
+
+    var saida = el.querySelector('[data-saida]');
+    var ultimoTfg = null;
+
+    function ler() {
+      var g = function (k) {
+        var i = el.querySelector('[data-in="' + k + '"]');
+        return i ? (i.type === 'checkbox' ? i.checked : i.value) : '';
+      };
+      var dados = {
+        sexo: g('sexo'), idade: num(g('idade')), creatinina: num(g('creatinina')),
+        colesterolTotal: num(g('ct')), hdl: num(g('hdl')),
+        triglicerideos: num(g('tg')), pas: num(g('pas')),
+        peso: num(g('peso')), altura: num(g('altura')),
+        diabetes: g('diabetes'), tabagismo: g('tabagismo'),
+        antiHipertensivo: g('antihas'), estatina: g('estatina')
+      };
+      dados.imc = CalilCalc.imc(dados.peso, dados.altura);
+      return dados;
+    }
+
+    function atualizar() {
+      var d2 = ler();
+      var html = '';
+
+      var r = CalilCalc.ckdEpi2021({
+        creatinina: d2.creatinina, idade: d2.idade, sexo: d2.sexo
+      });
+      if (r.erro) {
+        html += '<div>TFG: <span style="color:var(--suave)">' + r.erro + '</span></div>';
+        ultimoTfg = null;
+      } else {
+        ultimoTfg = r.tfg;
+        html += '<div class="tfg">TFG ' + r.tfg + ' mL/min/1,73m² · ' + r.estagio + '</div>' +
+          '<div class="det">CKD-EPI 2021 (sem raça) · creatinina ' +
+          br(d2.creatinina) + ' · ' + d2.idade + ' anos · ' +
+          (d2.sexo === 'F' ? 'feminino' : 'masculino') + '</div>';
+        if (r.estagio === 'G3a' || r.estagio === 'G3b' || r.estagio === 'G4' || r.estagio === 'G5') {
+          html += '<div class="det">Estágio isolado não fecha DRC: precisa de ' +
+            'alteração mantida por mais de 3 meses.</div>';
+        }
+      }
+
+      d2.tfg = ultimoTfg;
+      if (d2.imc) html += '<div class="det">IMC ' + br(d2.imc, 1) + ' kg/m²</div>';
+
+      var rl = CalilCalc.LDL.calcular(d2);
+      if (rl.ldl !== undefined) {
+        html += '<div class="risco" style="margin-top:8px"><b>LDL calculado ' +
+          br(rl.ldl, 1) + ' mg/dL</b>' +
+          '<div class="det">' + rl.equacao +
+          (rl.friedewald !== null
+            ? ' · Friedewald daria ' + br(rl.friedewald, 1)
+            : ' · Friedewald não se aplica') + '</div>' +
+          rl.avisos.map(function (a) {
+            return '<div class="det">' + escapar(a) + '</div>';
+          }).join('') + '</div>';
+      } else if (d2.triglicerideos) {
+        html += '<div class="det" style="margin-top:8px">LDL: ' + escapar(rl.erro) + '</div>';
+      }
+
+      var rc = CalilCalc.PREVENT.calcular(d2);
+      if (rc.erro) {
+        html += '<div class="det" style="margin-top:8px">Risco CV (PREVENT): ' +
+          rc.erro + '.</div>';
+      } else {
+        html += '<div class="risco"><b>Risco CV em 10 anos</b><br>' +
+          'ASCVD ' + br(rc.ascvd, 1) + '% · CVD total ' + br(rc.total_cvd, 1) + '%' +
+          '<div class="det">PREVENT (AHA 2024), modelo base. A classificação de ' +
+          'risco segundo a SBC é sua — a página só calcula.</div>' +
+          '<div class="det">Implementação independente; não é a calculadora ' +
+          'oficial da AHA nem é endossada por ela.</div></div>';
+      }
+
+      saida.innerHTML = html;
+      return d2;
+    }
+
+    el.querySelectorAll('[data-in]').forEach(function (i) {
+      i.addEventListener('input', atualizar);
+      i.addEventListener('change', atualizar);
+    });
+
+    el.querySelector('[data-incluir]').addEventListener('click', function () {
+      var d2 = ler();
+      var r = CalilCalc.ckdEpi2021({
+        creatinina: d2.creatinina, idade: d2.idade, sexo: d2.sexo
+      });
+      if (r.erro) { mostrarGeral('av', 'Não dá para incluir: ' + r.erro); return; }
+      var ta = el.querySelector('textarea');
+      var linha = 'TFG (CKD-EPI 2021): ' + r.tfg + ' mL/min/1,73m² (' + r.estagio +
+        ') [creat ' + br(d2.creatinina) + ' · ' + d2.idade + 'a · ' + d2.sexo + ']';
+
+      d2.tfg = r.tfg;
+
+      var rl = CalilCalc.LDL.calcular(d2);
+      if (rl.ldl !== undefined) {
+        linha += '\nLDL calculado: ' + br(rl.ldl, 1) + ' mg/dL (' + rl.equacao +
+          ') [CT ' + br(d2.colesterolTotal) + ' · HDL ' + br(d2.hdl) +
+          ' · TG ' + br(d2.triglicerideos) + ']';
+      }
+
+      var rc = CalilCalc.PREVENT.calcular(d2);
+      if (!rc.erro) {
+        linha += '\nRisco CV 10 anos (PREVENT base): ASCVD ' + br(rc.ascvd, 1) +
+          '% · CVD total ' + br(rc.total_cvd, 1) + '% [PAS ' + br(d2.pas) +
+          ' · CT ' + br(d2.colesterolTotal) + ' · HDL ' + br(d2.hdl) +
+          ' · IMC ' + br(d2.imc, 1) + ' · TFG ' + r.tfg +
+          (d2.diabetes ? ' · DM' : '') + (d2.tabagismo ? ' · tabagista' : '') +
+          (d2.antiHipertensivo ? ' · anti-HAS' : '') +
+          (d2.estatina ? ' · estatina' : '') + ']';
+      }
+      if (ta.value.indexOf('TFG (CKD-EPI') === -1) {
+        ta.value = ta.value + '\n\n' + linha;
+      }
+    });
+
+    atualizar();
+  }
+
+  /* ---------------- fichas ---------------- */
+  function criarFicha(d) {
+    var el = document.createElement('div');
+    el.className = 'ficha';
+
+    var avisos = d.resultado.avisos.length
+      ? '<div class="msg av" style="margin-top:9px"><b>Atenção</b><ul>' +
+        d.resultado.avisos.map(function (a) { return '<li>' + escapar(a) + '</li>'; }).join('') +
+        '</ul></div>'
+      : '';
+
+    el.innerHTML =
+      '<div class="topo">' +
+        '<span class="nome">' + escapar(d.paciente || 'Paciente não identificado') + '</span>' +
+        '<span class="meta">' +
+          (d.data ? 'coleta ' + escapar(d.data) + ' · ' : '') +
+          d.resultado.exames.length + ' exames' +
+        '</span>' +
+        '<span class="arq">' + escapar(d.arquivo) + '</span>' +
+      '</div>' +
+      '<textarea spellcheck="false"></textarea>' +
+      '<div class="acoes">' +
+        '<button class="btn">Copiar</button>' +
+        '<button class="btn2">Remover</button>' +
+      '</div>' + avisos +
+      '<details class="calc">' +
+        '<summary>Calcular TFG, LDL e risco cardiovascular</summary>' +
+        '<div class="grade">' +
+          campo('sexo', 'Sexo', 'select') +
+          campo('idade', 'Idade (anos)') +
+          campo('creatinina', 'Creatinina (mg/dL)') +
+          campo('ct', 'Colesterol total') +
+          campo('hdl', 'HDL') +
+          campo('tg', 'Triglicerídeos') +
+          campo('pas', 'PA sistólica (mmHg)') +
+          campo('peso', 'Peso (kg)') +
+          campo('altura', 'Altura (cm)') +
+        '</div>' +
+        '<div class="marcas">' +
+          marca('diabetes', 'Diabetes') +
+          marca('tabagismo', 'Tabagismo') +
+          marca('antihas', 'Anti-hipertensivo') +
+          marca('estatina', 'Estatina') +
+        '</div>' +
+        '<div class="saida" data-saida></div>' +
+        '<div class="acoes2">' +
+          '<button class="btn2" data-incluir>Incluir no texto</button>' +
+        '</div>' +
+      '</details>';
+
+    var ta = el.querySelector('textarea');
+    ta.value = d.resultado.texto;
+
+    var bt = el.querySelector('.btn');
+    bt.addEventListener('click', async function () {
+      var ok = await copiar(ta.value, ta);
+      bt.textContent = ok ? 'Copiado ✓' : 'Não copiou';
+      bt.classList.toggle('feito', ok);
+      el.classList.toggle('copiada', ok);
+      setTimeout(function () {
+        bt.textContent = 'Copiar';
+        bt.classList.remove('feito');
+      }, 1800);
+    });
+
+    el.querySelector('.btn2').addEventListener('click', function () {
+      el.remove();
+      fichas = fichas.filter(function (f) { return f.el !== el; });
+    });
+
+    try { montarCalc(el, d); } catch (e) { console.error('painel de cálculo:', e); }
+
+    resultados.appendChild(el);
+    fichas.push({ dados: d, el: el, ta: ta });
+  }
+
+  function reprocessar() {
+    fichas.forEach(function (f) {
+      if (!f.dados.spans) return;          // ficha vinda do modo colar
+      var r = CalilParser.extrair(f.dados.spans, opcoesAtuais(f.dados.data));
+      f.ta.value = r.texto;
+    });
+  }
+
+  /* ---------------- entrada de arquivos ---------------- */
+  async function receber(lista) {
+    var arqs = Array.prototype.slice.call(lista).filter(function (f) {
+      return /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+    });
+    if (!arqs.length) {
+      mostrarGeral('av', 'Nenhum PDF reconhecido nos arquivos soltos.');
+      return;
+    }
+    if (!pdfjsLib) { await prepararPdfjs(); if (!pdfjsLib) return; }
+
+    limparGeral();
+    arqs.sort(function (a, b) { return a.name.localeCompare(b.name, 'pt-BR'); });
+
+    var falhas = [];
+    for (var i = 0; i < arqs.length; i++) {
+      var f = arqs[i];
+      mostrarGeral('ok', 'Lendo ' + (i + 1) + ' de ' + arqs.length + '…');
+      try {
+        var spans = await spansDoPdf(await f.arrayBuffer());
+        if (!spans.length) {
+          falhas.push(f.name + ' — sem texto (PDF digitalizado?)');
+          continue;
+        }
+        var cab = lerCabecalho(spans);
+        criarFicha({
+          arquivo: f.name,
+          spans: spans,
+          paciente: cab.paciente,
+          data: cab.data,
+          idade: cab.idade,
+          resultado: CalilParser.extrair(spans, opcoesAtuais(cab.data))
+        });
+      } catch (e) {
+        falhas.push(f.name + ' — ' + (e && e.message ? e.message : 'erro ao ler'));
+      }
+    }
+
+    if (falhas.length) {
+      mostrarGeral('er', '<b>Não consegui ler:</b><ul>' +
+        falhas.map(function (x) { return '<li>' + escapar(x) + '</li>'; }).join('') + '</ul>');
+    } else {
+      mostrarGeral('ok', arqs.length + ' PDF(s) lidos. Confira cada ficha antes de colar.');
+      setTimeout(limparGeral, 5000);
+    }
+  }
+
+  /* ---------------- modo colar ---------------- */
+  $('colarBtn').addEventListener('click', function () {
+    var bruto = $('colarTexto').value;
+    if (!bruto.trim()) { mostrarGeral('av', 'Cole o texto do laudo primeiro.'); return; }
+    limparGeral();
+    var cab = {};
+    var mNome = bruto.match(/Paciente\s*[.: ]*\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' ]{2,60}?)\s*(?:\n|S[ãa]o|Idade|CPF|RG)/i);
+    var mData = bruto.match(/Data\s*Req\.?\s*[.: ]*\s*(\d{2}\/\d{2}\/\d{4})/i);
+    cab.paciente = mNome ? mNome[1].trim() : null;
+    cab.data = mData ? mData[1] : null;
+    var r = CalilTexto.extrairTexto(bruto, {
+      data: $('optData').checked ? cab.data : null,
+      separador: separadorAtual()
+    });
+    criarFicha({
+      arquivo: 'texto colado', spans: null,
+      paciente: cab.paciente, data: cab.data, resultado: r
+    });
+    $('colarTexto').value = '';
+  });
+
+  /* ---------------- eventos ---------------- */
+  zona.addEventListener('click', function () { entrada.click(); });
+  zona.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); entrada.click(); }
+  });
+  entrada.addEventListener('change', function () {
+    receber(entrada.files); entrada.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('sobre'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.remove('sobre'); });
+  });
+  zona.addEventListener('drop', function (e) {
+    if (e.dataTransfer && e.dataTransfer.files) receber(e.dataTransfer.files);
+  });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  opts.forEach(function (id) {
+    $(id).addEventListener('change', function () { salvarOpcoes(); reprocessar(); });
+  });
+
+  /* link "← Ferramentas" tirado no site público */
+
+  prepararPdfjs();
+})();
+</script>
+</body>
+</html>
