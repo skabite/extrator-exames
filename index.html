@@ -307,6 +307,11 @@
     'microalbuminúria': 'Microalb', 'pesquisa de sangue oculto': 'Sangue oculto',
     'hiv 1 e 2 pesquisa de antígeno e anticorpos': 'HIV',
     'hepatite c - anti - hcv': 'Anti-HCV', 'hepatite c': 'Anti-HCV',
+    // Grafias do laudo novo do BIOLAB (portal biolabsm, conferido 04/12/2026).
+    // O rótulo curto é o que o copiloto do SIGSS lança (CLAUDE.md, "Contratos").
+    'anti-hiv 1 e 2': 'HIV', 'hcv - anti hcv': 'Anti-HCV',
+    'hepatite b - hbsag (ag au)': 'HBsAg', 'vdrl, reação de': 'VDRL',
+    'glicemia, dosagem': 'Glicose',
     'psa ultra sensível': 'PSA', 'psa': 'PSA',
     'fator reumatóide - determinação quantitativa': 'FR',
     'fator reumatoide - determinação quantitativa': 'FR',
@@ -384,6 +389,13 @@
      sem aviso nenhum. Um valor nunca tem letra logo depois do hífen
      ("0 - 15 mm" tem dígito), então o padrão é seguro.                */
   const NOME_COM_NUMERO = /^\d[\d.,]*\s*[-–]\s*[A-Za-zÀ-ÿ]/;
+
+  /* ---------- 6c'. Nome de exame que TERMINA com número ----------
+     "Anti-HIV 1 e 2" (BIOLAB): parecia nome + valor e saía [Anti-HIV: 1 e 2],
+     e o resultado de verdade ("Amostra Não Reagente para HIV", na linha de
+     baixo) se perdia SEM aviso. "1 e 2" / "I e II" depois de HIV ou HTLV é
+     sempre o tipo do vírus, nunca resultado.                              */
+  const NOME_TERMINA_COM_NUMERO = /\b(?:hiv|htlv)[\s-]*(?:1|i)\s*(?:e|\/|&)\s*(?:2|ii)\s*$/i;
 
   /* ---------- 6d. Valor comparativo sem rótulo ----------
      BIOLAB imprime só "Inferior a 0,4 Elia U/mL" embaixo do título.
@@ -738,6 +750,12 @@
         }
       }
 
+      if (NOME_TERMINA_COM_NUMERO.test(txt) && txt.length <= 60) {
+        pendente = { nome: txt.replace(/\s*:\s*$/, ''), linha };
+        secao = pendente.nome;
+        continue;
+      }
+
       const nomeEValor = txt.match(/^([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.\s()\-\/]{1,60}?)\s*:?\s+([<>]?\s*\d.*)$/);
       const pareceFrase = nomeEValor &&
         (nomeEValor[2].match(/[A-Za-zÀ-ÿ]{4,}/g) || []).length > 1;
@@ -822,7 +840,8 @@
     'mcg\\/mg(?:\\s+creatinina)?', 'mg\\/g(?:\\s+de)?(?:\\s+creatinina)?',
     'microUI\\/mL', 'U\\/L', 'UI\\/mL', 'mm\\/h', 'fL', 'pg',
     'milh[õo]es\\/mm³', 'mil\\/mm³', '\\/mm³', 'mm³', 'µm³\\/dL', 'µ³', 'μ³',
-    'SEGUNDOS', 'segundos', 'seg\\b', 'p\\/c', '%'
+    'SEGUNDOS', 'segundos', 'seg\\b', 'p\\/c', '%',
+    'mm\\b'   // VHS do BIOLAB ("17 mm"); por último, depois de mm/h e mm³
   ].join('|') + ')\\.?\\s*', 'g');
 
   function tirarUnidade(valor, manter) {
@@ -885,9 +904,11 @@
     return m && (m[1].match(/[A-Z]/g) || []).length >= 2 ? m[1] : null;
   }
 
+  // O padrão vem ANTES da sigla: o BIOLAB escreve "Hemoglobina Glicada - A1C",
+  // e a sigla dava [A1C: 7,3], que o copiloto não lança (ele espera HbA1c).
   function rotular(nome, abreviar, categoria) {
     let r = abreviar
-      ? (achaEm(ABREV, nome) || siglaDoNome(nome) || porPadrao(nome) || nome)
+      ? (achaEm(ABREV, nome) || porPadrao(nome) || siglaDoNome(nome) || nome)
       : nome;
     if (categoria === 'urina' && estaEm(AMBIGUOS, nome)) r = 'U-' + r;
     return r;
